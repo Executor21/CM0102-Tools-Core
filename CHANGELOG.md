@@ -1,5 +1,10 @@
 # Changelog — cm0102-core
 
+## 2.8.0
+- **`exe/core/startyear.js`, fix for start years before 1980:** the game leaves out the fixtures of every season before 1980 (0x5ac3da), so no league match was played. The number is now the start year. New: `FIXTURES_FROM`.
+- **Fix for start years before 2001:** the first World Cup qualifiers of Europe, South America and Asia (`QUALIFIERS`) move to the first campaign from the start year on, where CM0102Patcher leaves 2004.
+- `seasonSites` gives the numbers for a year, `writeSeasons` writes them, `writeOldYears` writes them together with those of `writeLongAgo`. `inspect` returns `seasonsRight`. `undoYear`, `guard.js`, `original.json` and `pristine.json` know them. `writeYear` still writes exactly what CM0102Patcher writes, and years from 2001 on give the same bytes as before.
+
 ## 2.7.0
 - **`db/links.ts`: the one map of the links.** Every place of every file that holds the number of another record, staff.dat too, checked against schema/schema.json by a test. `moveAllLinks` gives the links to a stadium, city, club or competition their new numbers in the whole database, with `rowsAdded` for an insert and `rowsRemoved` for a delete. `countLinks` says how many point to a record. `db/linkcheck.ts`, `db/adapt.ts` and `db/swap.ts` use it and have no lists of their own.
 - **`db/deletes.ts`, new:** `planDelete` says what a delete of clubs, stadiums or cities does and why it cannot be done, without writing. `deleteRows` does it, one or many rows with one backup. A stadium or city in use needs another one in its place (`to`), the people of a club stay without a club (`people: "free"`). Moved here from CM Database Builder, with more reasons to refuse: divisions and cups that would have too few clubs. euro.cfg and player_setup.cfg are in the same backup.

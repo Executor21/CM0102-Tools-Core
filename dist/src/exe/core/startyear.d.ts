@@ -26,6 +26,12 @@ export function writeLongAgo(buf: any, year: any, rec: any): void;
 export function longAgo(buf: any): number[];
 export function longAgoRight(buf: any): boolean;
 export const LONG_AGO: number[];
+export function seasonSites(year: any): any[];
+export function seasonsRight(buf: any): boolean;
+export function writeSeasons(buf: any, year: any, rec: any): void;
+export function writeOldYears(buf: any, year: any, rec: any): void;
+export const FIXTURES_FROM: 1754081;
+export const QUALIFIERS: number[];
 export function writeTitles(buf: any, year: any, w?: {
     put(o: any, bytes: any): void;
     u8(o: any, v: any): void;
@@ -45,6 +51,7 @@ export function inspect(buf: any): {
     dateShift?: undefined;
     keepHistory?: undefined;
     longAgoRight?: undefined;
+    seasonsRight?: undefined;
     titles?: undefined;
     size?: undefined;
 } | {
@@ -53,6 +60,7 @@ export function inspect(buf: any): {
     dateShift: any;
     keepHistory: any;
     longAgoRight: boolean;
+    seasonsRight: boolean;
     titles: {
         short: string;
         long: string;
