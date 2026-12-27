@@ -10,6 +10,10 @@ export declare function renameProblem(kind: KeyKind, oldName: string, newName: s
 export declare function assertRename(kind: KeyKind, oldName: string, newName: string): void;
 /** fewest clubs a division must have (0: any number) */
 export declare function minClubs(divisionName: string): number;
+/** the towns that count as Leinster for the game (0x6399c0): the stadium's city begins with "Dubl" or is one of these */
+export declare function cityInLeinster(name: string): boolean;
+/** Premier and First Division clubs of Leinster that the Leinster Senior Cup needs, no more and no less (0x636a80) */
+export declare const LEINSTER_CLUBS = 12;
 export declare function divisionCounts(db: Database): Map<number, number>;
 /** the error when a club leaves division `from` for `to`, or null. `counts` are the counts before the move. */
 export declare function divisionMoveProblem(db: Database, club: number, from: number, to: number, counts?: Map<number, number>): string | null;

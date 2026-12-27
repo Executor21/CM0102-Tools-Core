@@ -355,7 +355,7 @@ function reslot(c) {
         if (prem !== undefined && first !== undefined && lg !== undefined && ire !== undefined) {
             const inLeinster = (r) => { const sid = cb.readInt32LE(r * CLUB + 0x69); if (sid < 0 || (sid + 1) * 78 > st.length)
                 return false; const ci = st.readInt32LE(sid * 78 + 0x38); if (ci < 0 || (ci + 1) * 56 > ct.length)
-                return false; const n = (0, text_1.decodeText)(ct, ci * 56 + 4, 51).trim(); return /^Dubl/.test(n) || ["Bray", "Longford", "Dundalk", "Drogheda", "Athlone", "Kilkenny"].includes(n); };
+                return false; return (0, rules_1.cityInLeinster)((0, text_1.decodeText)(ct, ci * 56 + 4, 51).trim()); };
             const top = [], lgc = [], n2 = cb.length / CLUB;
             for (let r = 0; r < n2; r++) {
                 if (cb.readInt32LE(r * CLUB + 83) !== ire)

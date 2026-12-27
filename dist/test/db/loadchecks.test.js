@@ -54,9 +54,9 @@ function copy() { const d = fs.mkdtempSync(path.join(os.tmpdir(), "cmlc-")); for
         fs.copyFileSync(s, path.join(d, f));
 } return d; }
 const get = (r, id) => r.find(c => c.id === id);
-(0, node_test_1.test)("6.1: the clean database passes every load check except the euro.cfg hint", { skip: !have }, () => {
+(0, node_test_1.test)("6.1: the clean database passes every load check except the hints about euro.cfg and brackets in names", { skip: !have }, () => {
     const d = copy(), db = new database_1.Database(d), r = (0, loadchecks_1.loadChecks)(db, d, {});
-    strict_1.default.deepEqual(r.filter(c => c.items.length && c.id !== "euro_cfg_clubs").map(c => c.id), []);
+    strict_1.default.deepEqual(r.filter(c => c.items.length && !["euro_cfg_clubs", "name_brackets"].includes(c.id)).map(c => c.id), []);
     for (const id of loadchecks_1.LOAD_CHECKS_BEFORE_SAVE.filter(x => x !== "euro_cfg_names"))
         strict_1.default.ok(get(r, id), id); // euro_cfg_names is the Check of validate.ts
 });
@@ -184,7 +184,7 @@ const get = (r, id) => r.find(c => c.id === id);
     strict_1.default.equal(get((0, loadchecks_1.loadChecks)(db, d, {}), "eng_rep").items.length, 1);
     strict_1.default.equal((0, loadchecks_1.fixEnglishRep)(db), 1);
     strict_1.default.equal(get((0, loadchecks_1.loadChecks)(db, d, {}), "eng_rep").items.length, 0);
-    strict_1.default.deepEqual((0, loadchecks_1.loadChecks)(db, d, {}).filter(c => c.items.length && c.id !== "euro_cfg_clubs").map(c => c.id), []);
+    strict_1.default.deepEqual((0, loadchecks_1.loadChecks)(db, d, {}).filter(c => c.items.length && !["euro_cfg_clubs", "name_brackets"].includes(c.id)).map(c => c.id), []);
 });
 (0, node_test_1.test)("6.1: Check lists the new checks and the fix of a missing winner works through edValidateFix", { skip: !have }, () => {
     const d = copy(), db = new database_1.Database(d), ci = db.comps.indexOf("Asian Club Championship");

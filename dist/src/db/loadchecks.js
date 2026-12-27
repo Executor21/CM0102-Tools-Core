@@ -48,6 +48,14 @@ exports.sizeOpenNotes = sizeOpenNotes;
 exports.englishRepProblems = englishRepProblems;
 exports.fixEnglishRep = fixEnglishRep;
 exports.neutralRefProblems = neutralRefProblems;
+exports.seniorShortProblems = seniorShortProblems;
+exports.conferenceProblems = conferenceProblems;
+exports.nationReputationProblems = nationReputationProblems;
+exports.leinsterClubs = leinsterClubs;
+exports.leinsterProblems = leinsterProblems;
+exports.europeTooManyProblems = europeTooManyProblems;
+exports.bracketNameProblems = bracketNameProblems;
+exports.longCommonNameProblems = longCommonNameProblems;
 exports.loadChecks = loadChecks;
 // 6.1 (2026-12-24): the "load checks" of the guide "What CM0102 Checks When It Loads A Database" (section 12), written once here so that the CM Database
 // Tool (Check) and the CM Database Builder (before every save) use the same functions. Everything was read from the Rust port of cm0102.exe (CM0102 Rust 2.0)
@@ -59,7 +67,8 @@ exports.loadChecks = loadChecks;
 //   fixHistoryWinners(db, dir, id) / fixEnglishRep(db) -> the fixes that are safe (the others are fixed by existing fixes or by Adapt)
 //
 // Not built (and why): the cup pools (guide #6: needs one table per cup from the Rust code), the host-country table (#13: it only holds nation KEYS,
-// which "game_keys" already checks), squads >= 15 after the virtual top-up (#5: u21_short, reserve_short, club_no_nation, div_no_nation already hold it).
+// which "game_keys" already checks), the AI tournaments before the season (0x5c3319 of CM0102 Rust 2.2: closes when a host finds no opponents; what the
+// database says at the start did not predict it in games played for 370 to 500 days, 2026-12-27), squads >= 15 after the virtual top-up (#5: u21_short, reserve_short, club_no_nation, div_no_nation already hold it).
 const config_1 = require("./config");
 const fs = __importStar(require("fs"));
 const path = __importStar(require("path"));
@@ -67,6 +76,8 @@ const S = __importStar(require("./schema"));
 const text_1 = require("./text");
 const loaddata_1 = require("./loaddata");
 const eurocfg_1 = require("./eurocfg");
+const rules_1 = require("./rules");
+const fixers_1 = require("./fixers");
 /** the ids that stop a new game and that the Builder runs before every save */
 exports.LOAD_CHECKS_BEFORE_SAVE = ["hist_key", "euro_cfg_names", "nat_teams", "nation_no_clubs", "coach_slots"];
 const low = (s) => s.trim().toLowerCase();
@@ -460,6 +471,110 @@ function neutralRefProblems(db) {
             out.push(`${cb ? txt(cb, c * 198 + 4, 51) : "continent " + c}: only ${n} nation${n > 1 ? "s" : ""}`);
     return out;
 }
+// ---- 2.9: causes of a crash explained by CM0102 Rust 2.2 (docs/DEFEITOS_DO_ORIGINAL.en.md) ----------------------------------------------------------------------
+/** nations with more than 500 people (the game makes up no players for them, 0x90dae0) and fewer than 15 players for the senior side */
+function seniorShortProblems(db) {
+    const staff = (0, fixers_1.staffByNation)(db), pl = new Int32Array(db.nations.length), out = [];
+    for (let s = 0; s < db.nStaff; s++) {
+        const o = db.so(s), n = db.sbuf.readInt32LE(o + S.S_NATION1), job = db.sbuf.readInt8(o + S.S_JOB_CLUB);
+        if (n >= 0 && n < pl.length && db.po(s) >= 0 && job !== 16 && job !== 17)
+            pl[n]++;
+    }
+    for (let n = 0; n < pl.length; n++)
+        if (staff[n] > fixers_1.NO_VIRTUAL_ABOVE && pl[n] < fixers_1.FILL_TO)
+            out.push(`${db.nations[n]}: ${pl[n]} players (${staff[n]} people)`);
+    return out;
+}
+/** places for Conference clubs in the FA Cup's list (0x56fab0) */
+const FA_CUP_CONFERENCE = 22;
+function conferenceProblems(db) {
+    const c = compInfo(db).byName.get("english conference"), n = c === undefined ? 0 : (0, rules_1.divisionCounts)(db).get(c) ?? 0;
+    return n > FA_CUP_CONFERENCE ? [`English Conference: ${n} clubs, the FA Cup has room for ${FA_CUP_CONFERENCE}`] : [];
+}
+const N_REP = 142;
+/** the game looks at the low byte of the reputation only and then prints the number as a text (0x536295) */
+function nationReputationProblems(db) {
+    const staff = (0, fixers_1.staffByNation)(db), out = [];
+    for (let i = 0; i < db.nations.length; i++) {
+        const r = db.nbuf.readInt16LE(i * NATION + N_REP);
+        if (r !== 0 && (r & 0xff) === 0 && staff[i])
+            out.push(`${db.nations[i]}: reputation ${r}`);
+    }
+    return out;
+}
+/** the Leinster Senior Cup takes exactly 12 Premier and First Division clubs of Leinster (0x636a80); null: the leagues are not there */
+function leinsterClubs(db) {
+    const ci = compInfo(db), prem = ci.byName.get("irish premier division"), first = ci.byName.get("irish first division"), st = fileOf(db, "stadium.dat"), ct = fileOf(db, "city.dat");
+    if (prem === undefined || first === undefined || !st || !ct)
+        return null;
+    let n = 0, all = 0;
+    for (let c = 0; c < db.nDom; c++) {
+        const d = db.cbuf.readInt32LE(c * CLUB + S.C_DIV);
+        if (d !== prem && d !== first)
+            continue;
+        all++;
+        const sid = db.cbuf.readInt32LE(c * CLUB + 0x69);
+        if (sid < 0 || (sid + 1) * 78 > st.length)
+            continue;
+        const city = st.readInt32LE(sid * 78 + 0x38);
+        if (city >= 0 && (city + 1) * 56 <= ct.length && (0, rules_1.cityInLeinster)(txt(ct, city * 56 + 4, 51)))
+            n++;
+    }
+    return all ? n : null;
+}
+function leinsterProblems(db) {
+    const n = leinsterClubs(db);
+    return n === null || n === rules_1.LEINSTER_CLUBS ? [] : [`${n} clubs of the Irish Premier and First Division play in Leinster, the Leinster Senior Cup needs exactly ${rules_1.LEINSTER_CLUBS}`];
+}
+/** the table of European nations has 60 places (0x903360) */
+const EURO_TABLE = 60;
+function europeTooManyProblems(db) {
+    const cb = fileOf(db, "continent.dat");
+    if (!cb)
+        return [];
+    let eu = -1;
+    for (let i = 0; (i + 1) * 198 <= cb.length; i++)
+        if (low(config_1.CONFIG.originalName("continent", txt(cb, i * 198 + 4, 51))) === "europe")
+            eu = i;
+    let n = 0;
+    if (eu >= 0)
+        for (let i = 0; i < db.nations.length; i++)
+            if (db.nbuf.readInt32LE(i * NATION + 113) === eu)
+                n++;
+    return n > EURO_TABLE ? [`Europe: ${n} nations, the game has room for ${EURO_TABLE}`] : [];
+}
+/** "[" and "{" start a grammar mark in the English game (0x66f981) */
+function bracketNameProblems(db) {
+    const out = [], bad = (s) => /[[{]/.test(s);
+    const look = (what, b, size, fields) => {
+        if (b)
+            for (let i = 0; i + size <= b.length; i += size) {
+                const hit = fields.map(([o, l]) => txt(b, i + o, l)).find(bad);
+                if (hit)
+                    out.push(`${what}: ${hit}`);
+            }
+    };
+    look("Club", db.cbuf.subarray(0, db.nDom * CLUB), CLUB, [[S.C_NAME, 51], [S.C_SHORT, 26]]);
+    look("Nation", db.nbuf, NATION, [[4, 51], [56, 26]]);
+    look("Competition", fileOf(db, "club_comp.dat"), COMP, [[4, 51], [56, 26]]);
+    look("Stadium", fileOf(db, "stadium.dat"), 78, [[4, 51]]);
+    const names = (what, b) => look(what, b, S.NAME_SIZE, [[0, 51]]);
+    names("First name", db.names.first);
+    names("Second name", db.names.second);
+    names("Common name", db.names.common);
+    return out;
+}
+/** a common name of 32 letters or more damages the memory in "Edit Nickname" (0x889b3c) */
+const NICK_MAX = 31;
+function longCommonNameProblems(db) {
+    const out = [], b = db.names.common;
+    for (let i = 0; i + S.NAME_SIZE <= b.length; i += S.NAME_SIZE) {
+        const t = txt(b, i, 51);
+        if (t.length > NICK_MAX)
+            out.push(`${t} (${t.length} letters)`);
+    }
+    return out;
+}
 /** all the load checks of the guide, in the order of the guide's table */
 function loadChecks(db, dir, ctx = {}) {
     const cfg = fileOf(db, "euro.cfg"), own = !!ctx.ownExe, exe = ctx.exeNames ? ` (${ctx.exeNames})` : "";
@@ -480,5 +595,13 @@ function loadChecks(db, dir, ctx = {}) {
     out.push(L("neutral_ref", "Continents with fewer than three nations", neutralRefProblems(db), null, "Continental and international matches take a neutral referee from a third nation of the continent, so a continent needs at least three nations. Not seen as a box; the rule comes from the Rust port.", "info"));
     out.push(L("lang_names", "Names that exist only in the database (play the game in English)", ctx.renamedKeys ? [`${ctx.renamedKeys} nations, competitions or awards use the database's own names, which its exe looks for`] : [], null, "The game looks up its key nations, competitions and clubs by their English long name; in another game language it compares with the names of that language file (for example eng.lng holds the names of the clean database). A database with its own names, whose exe looks for them, therefore works only when the game language is English; in another language the lookup fails with 'Unable to find the ... index' (index.cpp 5809). Set the game language to English.", "info"));
     out.push(L("date_note", "Date..cpp 114 / 121 (cause not known)", own ? [`This database comes with its own exe${exe}`] : [], null, "Date..cpp 114 (day outside 1-31) and 121 (month outside 0-11) come from the dates of the exe's own tables, not from a field of the database. They were seen on the 1970/71 database with a changed exe and with Adapt's 'keep the database's names' mode, and not with the plain Adapt setting. Nobody has found the data that causes them, so there is no check for it, only this note: if you see them, play with the setting that works (Adapt without 'Keep the database's names') and the exe that goes with the database.", "info"));
+    const lei = leinsterClubs(db);
+    out.push(L("fa_cup_conf", "English Conference with more clubs than the FA Cup takes", conferenceProblems(db), null, "The FA Cup keeps the Conference clubs in a list of 22 places and does not count them. With 24 clubs two others are written over: one club is in the cup twice, another is missing, and the cup stops at a round with a cup..cpp box. Move the extra clubs to another English division, so that the Conference has 22." + (own ? ` This database comes with its own exe${exe}, which can have another cup, so this is only a warning.` : ""), own ? "warn" : "stop"));
+    out.push(L("leinster_cup", "Irish clubs the Leinster Senior Cup needs", leinsterProblems(db), null, "The cup takes the Premier and First Division clubs whose stadium is in Dublin, Bray, Longford, Dundalk, Drogheda, Athlone or Kilkenny, and it has exactly 12 places for them. With more, the game writes past the list and closes with no message when the Republic of Ireland is chosen. With fewer, the last places keep whatever the memory had, and the game may close. Exchange clubs with the Leinster Senior League, or correct the city of a stadium. Adapt To CM0102 does this for old databases." + (own ? ` This database comes with its own exe${exe}, so this is only a warning.` : ""), !own && lei !== null && lei > rules_1.LEINSTER_CLUBS ? "stop" : "warn"));
+    out.push(L("nation_rep", "Nations whose reputation closes the game", nationReputationProblems(db), null, "The game reads only the low byte of a nation's reputation to see if it has one. With a multiple of 256, such as 6400 or 7680, that byte is zero, the game wants to write a warning, takes the number for a text and closes with no message. Change the number a little, for example 6500 instead of 6400.", "stop"));
+    out.push(L("euro_nations_max", "More European nations than the game has room for", europeTooManyProblems(db), null, "The table for the places in the European cups has 60 rows and the game does not count them. With more nations in Europe it writes over other data. Give the extra nations no continent.", own ? "warn" : "stop"));
+    out.push(L("senior_short", "Nations whose senior side lacks players", seniorShortProblems(db), null, `The game makes up players for a national team that has too few, but not for a nation with more than ${fixers_1.NO_VIRTUAL_ABOVE} people. With fewer than ${fixers_1.FILL_TO} players the match shows "virtual_staff..cpp 195" and is played with whoever is there. Add players of that nation. This check is for the senior side; the under-21 side has its own.`, "warn"));
+    out.push(L("nick_long", `Common names of ${NICK_MAX + 1} letters or more`, longCommonNameProblems(db), null, "\"Edit Nickname\" in the game copies the common name to a place that is too small for it. It damages the memory beside it and the game can close later. Nothing happens if you do not use Edit Nickname on these people. Make the common name shorter.", "warn"));
+    out.push(L("name_brackets", "Names with [ or {", bracketNameProblems(db), null, "In the English game [ and { start a grammar mark. Inside a name they can put wrong letters on the screen, and may close the game. The clean CM0102 database has some too and is played for years, so this is only a hint: use ( ) instead.", "info"));
     return out;
 }

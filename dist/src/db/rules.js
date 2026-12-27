@@ -33,12 +33,14 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.LEINSTER_CLUBS = void 0;
 exports.isCodeName = isCodeName;
 exports.isKeyName = isKeyName;
 exports.withKeyRename = withKeyRename;
 exports.renameProblem = renameProblem;
 exports.assertRename = assertRename;
 exports.minClubs = minClubs;
+exports.cityInLeinster = cityInLeinster;
 exports.divisionCounts = divisionCounts;
 exports.divisionMoveProblem = divisionMoveProblem;
 exports.codeNameProblems = codeNameProblems;
@@ -92,6 +94,10 @@ function assertRename(kind, oldName, newName) { const p = renameProblem(kind, ol
     throw new binary_1.CMError(p); }
 /** fewest clubs a division must have (0: any number) */
 function minClubs(divisionName) { const n = config_1.CONFIG.originalName("comp", String(divisionName ?? "").trim()), min = gamekeys_1.DIVISION_MIN_CLUBS[n] ?? 0; return min ? config_1.CONFIG.divisionClubs(n, min) : 0; }
+/** the towns that count as Leinster for the game (0x6399c0): the stadium's city begins with "Dubl" or is one of these */
+function cityInLeinster(name) { return /^Dubl/.test(name) || ["Bray", "Longford", "Dundalk", "Drogheda", "Athlone", "Kilkenny"].includes(name); }
+/** Premier and First Division clubs of Leinster that the Leinster Senior Cup needs, no more and no less (0x636a80) */
+exports.LEINSTER_CLUBS = 12;
 function divisionCounts(db) {
     const m = new Map();
     for (let c = 0; c < db.nDom; c++) {

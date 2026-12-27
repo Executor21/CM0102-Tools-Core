@@ -1,5 +1,10 @@
 # Changelog — cm0102-core
 
+## 2.9.0
+- **`db/loadchecks.ts`: seven new checks** from the crash causes that CM0102 Rust 2.2 explains: `fa_cup_conf` (English Conference above 22 clubs), `leinster_cup` (exactly 12 Irish clubs of Leinster), `nation_rep` (reputation that is a multiple of 256), `euro_nations_max` (more than 60 nations in Europe), `senior_short` (senior side of a nation with more than 500 people), `nick_long` (common names of 32 letters or more), `name_brackets` (names with [ or {). `edValidate` shows them too. They have no automatic fix.
+- `db/rules.ts`: `cityInLeinster` and `LEINSTER_CLUBS`, used by the check and by `db/reslot.ts`.
+- Tests: `test/db/crash29.test.ts`.
+
 ## 2.8.0
 - **`exe/core/startyear.js`, fix for start years before 1980:** the game leaves out the fixtures of every season before 1980 (0x5ac3da), so no league match was played. The number is now the start year. New: `FIXTURES_FROM`.
 - **Fix for start years before 2001:** the first World Cup qualifiers of Europe, South America and Asia (`QUALIFIERS`) move to the first campaign from the start year on, where CM0102Patcher leaves 2004.

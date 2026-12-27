@@ -14,9 +14,9 @@ const have = !!CLEAN && fs.existsSync(path.join(CLEAN, "index.dat"));
 function copy(): string { const d = fs.mkdtempSync(path.join(os.tmpdir(), "cmlc-")); for (const f of fs.readdirSync(CLEAN)) { const s = path.join(CLEAN, f); if (fs.statSync(s).isFile() && /\.(dat|cfg)$/i.test(f)) fs.copyFileSync(s, path.join(d, f)); } return d; }
 const get = (r: ReturnType<typeof loadChecks>, id: string) => r.find(c => c.id === id)!;
 
-test("6.1: the clean database passes every load check except the euro.cfg hint", { skip: !have }, () => {
+test("6.1: the clean database passes every load check except the hints about euro.cfg and brackets in names", { skip: !have }, () => {
   const d = copy(), db = new Database(d), r = loadChecks(db, d, {});
-  assert.deepEqual(r.filter(c => c.items.length && c.id !== "euro_cfg_clubs").map(c => c.id), []);
+  assert.deepEqual(r.filter(c => c.items.length && !["euro_cfg_clubs", "name_brackets"].includes(c.id)).map(c => c.id), []);
   for (const id of LOAD_CHECKS_BEFORE_SAVE.filter(x => x !== "euro_cfg_names")) assert.ok(get(r, id), id);   // euro_cfg_names is the Check of validate.ts
 });
 test("6.1: a cup without a winner is found and the fix gives it one (and the nation history ids follow)", { skip: !have }, () => {
@@ -79,7 +79,7 @@ test("6.1: national teams, nations without clubs, coaches, MLS, Japan, Brazil, E
   const p = db.comps.indexOf("English Premier Division"); let c4 = -1; for (let c = 0; c < db.nDom; c++) if (db.cbuf.readInt32LE(c * S.CLUB_SIZE + S.C_DIV) === p) { c4 = c; break; }
   db.cbuf.writeInt16LE(400, c4 * S.CLUB_SIZE + S.C_REP); assert.equal(get(loadChecks(db, d, {}), "eng_rep").items.length, 1);
   assert.equal(fixEnglishRep(db), 1); assert.equal(get(loadChecks(db, d, {}), "eng_rep").items.length, 0);
-  assert.deepEqual(loadChecks(db, d, {}).filter(c => c.items.length && c.id !== "euro_cfg_clubs").map(c => c.id), []);
+  assert.deepEqual(loadChecks(db, d, {}).filter(c => c.items.length && !["euro_cfg_clubs", "name_brackets"].includes(c.id)).map(c => c.id), []);
 });
 test("6.1: Check lists the new checks and the fix of a missing winner works through edValidateFix", { skip: !have }, () => {
   const d = copy(), db = new Database(d), ci = db.comps.indexOf("Asian Club Championship");
