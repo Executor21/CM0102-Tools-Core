@@ -664,6 +664,27 @@ function personCards(db, dir, groups) {
             value: base.value, contract_end: base.contract_end, history: hc.get(s) ?? 0, player: !!pl, staff: !!np };
     }));
 }
+/** Gives the career lines of the people who go to the one who stays (`keepOf`). A season at a club that the other already has is not added again;
+ *  two lines of the same person for one season and club (a loan and then a transfer) both stay. Returns how many moved. */
+function moveCareer(h, keepOf) {
+    const from = new Map(), key = (s, r) => s + "|" + r.year + "|" + r.club;
+    let moved = 0;
+    for (const r of h)
+        if (!keepOf.has(r.staff))
+            from.set(key(r.staff, r), r.staff);
+    for (const r of h) {
+        const k = keepOf.get(r.staff);
+        if (k === undefined)
+            continue;
+        const x = key(k, r), o = from.get(x);
+        if (o !== undefined && o !== r.staff)
+            continue;
+        from.set(x, r.staff);
+        r.staff = k;
+        moved++;
+    }
+    return moved;
+}
 /** keeps one person, moves the others' career history to them (if asked) and deletes the others */
 function edMerge(dir, keep, remove, moveHistory) {
     noJournal(dir);
@@ -673,19 +694,12 @@ function edMerge(dir, keep, remove, moveHistory) {
     healthy(db);
     let moved = 0, histIn;
     if (moveHistory && (0, editor_1.hasHistory)(db)) {
-        const h = (0, editor_1.readHistory)(dir), years = new Set(h.filter(r => r.staff === keep).map(r => r.year + "|" + r.club));
-        for (const r of h)
-            if (remove.includes(r.staff)) {
-                if (!years.has(r.year + "|" + r.club)) {
-                    r.staff = keep;
-                    moved++;
-                    years.add(r.year + "|" + r.club);
-                }
-            }
+        const h = (0, editor_1.readHistory)(dir);
+        moved = moveCareer(h, new Map(remove.map(s => [s, keep])));
         if (moved)
             histIn = h;
     }
-    const r = (0, editor_1.edDelete)(dir, remove, histIn); // one backup for the whole merge
+    const r = (0, editor_1.edDelete)(dir, remove, histIn, new Map(remove.map(s => [s, keep]))); // one backup for the whole merge
     return { ...r, moved };
 }
 /** many duplicate groups at once: in each group keep the person at position `which` (0 = first, 1 = second, by staff_id)
@@ -720,22 +734,12 @@ function edMergeMany(dir, groups, which, moveHistory) {
         throw new binary_1.CMError("nothing to merge");
     let moved = 0, histIn;
     if (moveHistory && (0, editor_1.hasHistory)(db)) {
-        const h = (0, editor_1.readHistory)(dir), seen = new Set(h.map(r => r.staff + "|" + r.year + "|" + r.club));
-        for (const r of h) {
-            const k = keepOf.get(r.staff);
-            if (k === undefined)
-                continue;
-            const key = k + "|" + r.year + "|" + r.club;
-            if (!seen.has(key)) {
-                r.staff = k;
-                moved++;
-                seen.add(key);
-            }
-        }
+        const h = (0, editor_1.readHistory)(dir);
+        moved = moveCareer(h, keepOf);
         if (moved)
             histIn = h;
     }
-    const r = (0, editor_1.edDelete)(dir, remove, histIn); // one backup for the whole merge
+    const r = (0, editor_1.edDelete)(dir, remove, histIn, keepOf); // one backup for the whole merge
     return { ...r, moved, groups: groups.length - skipped, skipped };
 }
 /** removes career history lines: of the given people (all their lines), or only the lines with the given indexes

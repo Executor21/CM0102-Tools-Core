@@ -62,6 +62,9 @@ export declare class Database {
     private readNames;
     nameText(k: S.NameKind, idx: number): string;
     clubName(cid: number): string;
+    private clubsBy;
+    /** every club with this long name, else every club with this short name */
+    clubsNamed(name: string): number[];
     nationName(i: number): string;
     compName(i: number): string;
     clubBuf(cid: number): [Buffer, number] | null;

@@ -20,7 +20,7 @@ export declare function readIndex(b: Buffer): {
 };
 export declare function writeIndex(head: Buffer, entries: Entry[]): Buffer;
 /** keeps the people for whom keep() is true; the rest are removed and everybody is renumbered (staff.dat only; the history files must be reset by the caller) */
-export declare function compactPeople(dir: string, keep: (db: Database, sid: number) => boolean, backup: boolean, remapFav: boolean, keepJournal?: boolean): {
+export declare function compactPeople(dir: string, keep: (db: Database, sid: number) => boolean, backup: boolean, remapFav: boolean, keepJournal?: boolean, into?: Map<number, number>): {
     kept: number;
     removed: number;
     backup: string;

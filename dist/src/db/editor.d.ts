@@ -122,8 +122,9 @@ export interface EdSaveResult {
 export declare function edSave(dir: string, input: EdSaveInput): Promise<EdSaveResult>;
 /** Deletes people. Everybody after them is renumbered; unlike the bulk delete of the Database Tool, the career history and the
  *  award history of the people who stay are kept (renumbered), only the deleted people's entries are removed. */
-/** `history`: the career history to use instead of the file (a merge moves lines first); written in the same backup */
-export declare function edDelete(dir: string, ids: number[], history?: HistRec[]): {
+/** `history`: the career history to use instead of the file (a merge moves lines first); written in the same backup.
+ *  `into`: a merge: who stays in the place of each person who goes; links and awards go to them */
+export declare function edDelete(dir: string, ids: number[], history?: HistRec[], into?: Map<number, number>): {
     removed: number;
     remaining: number;
     historyRemoved: number;

@@ -17,6 +17,13 @@ export declare const LEINSTER_CLUBS = 12;
 export declare function divisionCounts(db: Database): Map<number, number>;
 /** the error when a club leaves division `from` for `to`, or null. `counts` are the counts before the move. */
 export declare function divisionMoveProblem(db: Database, club: number, from: number, to: number, counts?: Map<number, number>): string | null;
+/** What is wrong with the divisions after all of these moves together (club -> new division). Clubs that change places are fine.
+ *  `clubs` = moves that can be left out to put it right. */
+export declare function divisionProblems(db: Database, moves: Map<number, number>): {
+    text: string;
+    clubs: number[];
+}[];
+export declare const CONFERENCE_MAX = 22;
 /** the names of the "code" keys of Bosman Edition (found by name by the game's code, no box at the load) that no record holds */
 export declare function codeNameProblems(have: NameSources): string[];
 export interface NameSources {

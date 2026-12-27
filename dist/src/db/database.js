@@ -60,6 +60,7 @@ class Database {
         /** other whole files to write on save() (same backup / journal / atomic replace), e.g. staff_history.dat from the editor */
         this.extra = new Map();
         this._members = null;
+        this.clubsBy = null;
         // -- name tables ---------------------------------------------------------------------
         this.nameMap = {};
         this.nameBack = {};
@@ -264,6 +265,18 @@ class Database {
         if (cid >= this.nDom && cid < this.nDom + this.nNat)
             return (0, text_1.decodeText)(this.ncbuf, (cid - this.nDom) * S.CLUB_SIZE + S.C_NAME, 51);
         return "";
+    }
+    /** every club with this long name, else every club with this short name */
+    clubsNamed(name) {
+        if (!this.clubsBy) {
+            this.clubsBy = new Map();
+            for (const [k, l] of [["l", this.clubNames], ["s", this.clubShort]])
+                l.forEach((n, i) => { const x = k + (0, binary_1.norm)(n), a = this.clubsBy.get(x); if (a)
+                    a.push(i);
+                else
+                    this.clubsBy.set(x, [i]); });
+        }
+        return this.clubsBy.get("l" + (0, binary_1.norm)(name)) ?? this.clubsBy.get("s" + (0, binary_1.norm)(name)) ?? [];
     }
     nationName(i) { return i >= 0 && i < this.nations.length ? this.nations[i] : ""; }
     compName(i) { return i >= 0 && i < this.comps.length ? this.comps[i] : ""; }

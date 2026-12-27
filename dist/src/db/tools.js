@@ -306,6 +306,29 @@ function pairPeople(a, b, ra, rb) {
     }
     return pairs;
 }
+/** the preferred players of the managers of A (staff numbers) as numbers of B; empty when that player is not in B */
+function prefsInB(a, b, rows) {
+    const players = pairPeople(a, b, (0, rows_1.buildRows)(a, "players"), (0, rows_1.buildRows)(b, "players"));
+    for (const r of rows)
+        for (const f of S.NP_PREF_NAMES) {
+            const v = Number(r[f]);
+            if (v >= 0)
+                r[f] = players.get(v) ?? "";
+        }
+}
+/** the club of B that is club `c` of A: long name, and with several of that name also nation and short name. -1: none, or not sure which */
+function clubInB(a, b, c) {
+    const name = a.clubName(c);
+    if (!name || c >= a.nDom)
+        return -1;
+    let l = b.clubsNamed(name).filter(i => (0, binary_1.norm)(b.clubNames[i]) === (0, binary_1.norm)(name));
+    const nat = (d, i) => (0, binary_1.norm)(d.nationName(d.cbuf.readInt32LE(i * S.CLUB_SIZE + S.C_NATION)));
+    if (l.length > 1 || a.clubsNamed(name).length > 1)
+        l = l.filter(i => nat(b, i) === nat(a, c));
+    if (l.length > 1)
+        l = l.filter(i => (0, binary_1.norm)(b.clubShort[i]) === (0, binary_1.norm)(a.clubShort[c]));
+    return l.length === 1 ? l[0] : -1;
+}
 async function compareDbs(dirA, dirB, kind, outFile) {
     const a = new database_1.Database(dirA), b = new database_1.Database(dirB);
     (0, progress_1.progress)("collect", 0, 0, true);
@@ -314,6 +337,8 @@ async function compareDbs(dirA, dirB, kind, outFile) {
     for (const r of arrA)
         rowsA.set(Number(r.staff_id), r);
     const pairs = pairPeople(a, b, arrA, arrB);
+    if (kind === "nonplayers")
+        prefsInB(a, b, arrA);
     const rev = new Map();
     for (const [ia, ib] of pairs)
         rev.set(ib, ia);
@@ -367,6 +392,8 @@ async function applyCompare(dirA, dirB, kind, ids, fixMode = true, allNew = fals
     const want = new Set(ids);
     const arrA = (0, rows_1.buildRows)(a, kind), arrB = (0, rows_1.buildRows)(b, kind);
     const pairs = pairPeople(a, b, arrA, arrB);
+    if (kind === "nonplayers")
+        prefsInB(a, b, arrA);
     const rowsB = new Map();
     for (const r of arrB)
         rowsB.set(Number(r.staff_id), r);
@@ -376,11 +403,22 @@ async function applyCompare(dirA, dirB, kind, ids, fixMode = true, allNew = fals
         if (want.has(id) || (allNew && !pairs.has(id)) || (allChanged && pairs.has(id)))
             rowsA.set(id, r);
     }
-    const upd = [], add = [];
+    const upd = [], add = [], skipped = [];
+    const CLUBF = ["club", "club_id", "club_job", "contract_start", "contract_end", "squad_number"];
     const cols = new Set(["staff_id"]), colsNew = new Set();
     for (const [id, ra] of rowsA) {
         const idB = pairs.get(id), rb = idB === undefined ? undefined : rowsB.get(idB);
-        if (!rb) {
+        if (!rb) { // numbers of A mean nothing in B: the club gets its number of B, the nations go by name
+            const club = Number(ra.club_id), to = club >= 0 ? clubInB(a, b, club) : -1;
+            ra.nation1_id = "";
+            ra.nation2_id = "";
+            ra.club = "";
+            ra.club_id = to >= 0 ? to : "";
+            if (club >= 0 && to < 0) {
+                for (const k of CLUBF)
+                    delete ra[k];
+                skipped.push(`new people: ${a.fullName(id)} was added without a club ("${a.clubName(club)}" is not in this database)`);
+            }
             add.push(ra);
             for (const k of Object.keys(ra))
                 if (k !== "staff_id" && !k.endsWith("_name") || ["first_name", "second_name", "common_name"].includes(k))
@@ -405,8 +443,15 @@ async function applyCompare(dirA, dirB, kind, ids, fixMode = true, allNew = fals
                 continue;
             if (k === "squad_number" && (Number(sv) > 50 || Number(sv) < 0))
                 continue;
-            if (k === "club" && !b.clubNames.includes(sv))
-                continue; // club does not exist in the current database
+            if (k === "club") {
+                const to = clubInB(a, b, Number(ra.club_id));
+                if (to >= 0) {
+                    o.club_id = to;
+                    cols.add("club_id");
+                    any = true;
+                }
+                continue;
+            } // its number in the current database
             if (/^nation\d?$/.test(k) && !b.nations.includes(sv))
                 continue;
             o[k] = v;
@@ -417,9 +462,8 @@ async function applyCompare(dirA, dirB, kind, ids, fixMode = true, allNew = fals
             upd.push(o);
     }
     const tmp = node_fs_1.default.mkdtempSync(node_path_1.default.join(os.tmpdir(), "cmcmp-"));
-    const errors = [], skipped = [];
+    const errors = [];
     let backup = "", updated = 0, created = 0;
-    const CLUBF = ["club", "club_id", "club_job", "contract_start", "contract_end", "squad_number"];
     // runs one import; on roster problems (fixMode) the club fields of the people concerned are dropped and it is retried
     let lastSkippedRows = 0;
     const run = async (label, name, rows, colList, opts) => {

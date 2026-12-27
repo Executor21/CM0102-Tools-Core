@@ -100,11 +100,23 @@ function show(db, b, o, f) {
         }
     }
 }
-function side(dir, table) {
+/** club names that stand more than once in one of the two databases: these clubs are paired by name and nation */
+function twice(...dirs) { const out = new Set(); for (const d of dirs) {
+    const seen = new Set();
+    for (const n of new database_1.Database(d).clubNames) {
+        const k = (0, binary_1.norm)(n);
+        if (seen.has(k))
+            out.add(k);
+        seen.add(k);
+    }
+} return out; }
+function side(dir, table, both) {
     const db = new database_1.Database(dir), spec = SPECS[table], buf = table === "clubs" ? db.cbuf : table === "nations" ? db.nbuf : load(dir, spec.file), cities = table === "stadiums" ? cityNames(dir) : [];
     const keys = new Map(), dup = new Map(), n = spec.count(db, buf);
     for (let i = 0; i < n; i++) {
         let k = spec.key(db, buf, i, cities);
+        if (both?.has(k))
+            k += "|" + (0, binary_1.norm)(db.nationName(buf.readInt32LE(i * S.CLUB_SIZE + S.C_NATION)));
         const c = dup.get(k) ?? 0;
         dup.set(k, c + 1);
         if (c)
@@ -116,7 +128,7 @@ function side(dir, table) {
 /** compares the table of the other database (A) with the current one (B) */
 function compareTable(dirA, dirB, table) {
     (0, progress_1.progress)("collect", 0, 0, true);
-    const a = side(dirA, table), b = side(dirB, table), rows = [];
+    const both = table === "clubs" ? twice(dirA, dirB) : undefined, a = side(dirA, table, both), b = side(dirB, table, both), rows = [];
     let same = 0, changed = 0, onlyA = 0, onlyB = 0;
     for (const [k, ia] of a.keys) {
         const ib = b.keys.get(k);
@@ -215,6 +227,7 @@ function mergeTable(dirA, dirB, table, keys, fieldsOnly) {
         throw new binary_1.CMError("the database is damaged: " + b.db.problems.join("; "));
     const skipped = [];
     let updated = 0, fields = 0;
+    const stays = table === "clubs" && (!fieldsOnly || fieldsOnly.includes("division")) ? divisionsThatStay(a, b, cmp.rows.filter(r => r.status === "CHANGED" && (!want || want.has(r.key)))) : new Map();
     for (const r of cmp.rows) {
         if (r.status !== "CHANGED" || (want && !want.has(r.key)))
             continue;
@@ -247,8 +260,7 @@ function mergeTable(dirA, dirB, table, keys, fieldsOnly) {
                     continue;
                 }
                 if (f.name === "division") {
-                    const cur = b.db.cbuf.readInt32LE(r.idB * S.CLUB_SIZE + S.C_DIV);
-                    const mv = divMoveCheck(b.db, r.idB, cur, id);
+                    const mv = stays.get(r.idB);
                     if (mv) {
                         skipped.push(`${r.name}: ${mv}`);
                         continue;
@@ -281,15 +293,22 @@ function mergeTable(dirA, dirB, table, keys, fieldsOnly) {
         throw new binary_1.CMError(`verification failed (${chk.problems.join("; ")}) - restore the backup ${backup}!`);
     return { updated, fields, skipped, backup };
 }
-function divMoveCheck(db, club, from, to) {
-    const counts = counted.get(db) ?? (counted.set(db, (0, rules_1.divisionCounts)(db)), counted.get(db));
-    const p = (0, rules_1.divisionMoveProblem)(db, club, from, to, counts);
-    if (!p) {
-        if (from >= 0)
-            counts.set(from, (counts.get(from) ?? 1) - 1);
-        if (to >= 0)
-            counts.set(to, (counts.get(to) ?? 0) + 1);
+/** The clubs that cannot change division, and why. All moves are looked at together, so clubs that change places between two divisions can go;
+ *  when a division would end up with too few or too many, moves are left out until it fits. */
+function divisionsThatStay(a, b, rows) {
+    const moves = new Map(), out = new Map();
+    for (const r of rows)
+        if (r.diffs.some(d => d.field === "division")) {
+            const v = a.db.compName(a.buf.readInt32LE(r.idA * S.CLUB_SIZE + S.C_DIV)), id = v ? b.db.compId.get((0, binary_1.norm)(v)) : -1;
+            if (id !== undefined)
+                moves.set(r.idB, id);
+        }
+    for (;;) {
+        const p = (0, rules_1.divisionProblems)(b.db, moves).find(x => x.clubs.length);
+        if (!p)
+            return out;
+        const c = p.clubs[p.clubs.length - 1];
+        moves.delete(c);
+        out.set(c, p.text);
     }
-    return p;
 }
-const counted = new WeakMap();

@@ -460,8 +460,9 @@ function applyExtra(db, dir, names, hist) {
 // ---------------------------------------------------------------- deleting
 /** Deletes people. Everybody after them is renumbered; unlike the bulk delete of the Database Tool, the career history and the
  *  award history of the people who stay are kept (renumbered), only the deleted people's entries are removed. */
-/** `history`: the career history to use instead of the file (a merge moves lines first); written in the same backup */
-function edDelete(dir, ids, history) {
+/** `history`: the career history to use instead of the file (a merge moves lines first); written in the same backup.
+ *  `into`: a merge: who stays in the place of each person who goes; links and awards go to them */
+function edDelete(dir, ids, history, into) {
     {
         const j = (0, database_1.readJournal)(dir);
         if (j)
@@ -487,7 +488,7 @@ function edDelete(dir, ids, history) {
     const histOld = withHist ? (history ?? readHistory(dir)) : [];
     const cp = path.join(dir, exports.COMP_HIST_FILE), compOld = fs.existsSync(cp) ? fs.readFileSync(cp) : null;
     (0, progress_1.progress)("apply", 0, 0, true);
-    const r = (0, blank_1.compactPeople)(dir, (_db, sid) => !gone.has(sid), true, true, true); // keeps the journal: the history files follow
+    const r = (0, blank_1.compactPeople)(dir, (_db, sid) => !gone.has(sid), true, true, true, into); // keeps the journal: the history files follow
     try {
         for (const f of [exports.HIST_FILE, exports.COMP_HIST_FILE]) {
             const p = path.join(dir, f);
@@ -522,7 +523,7 @@ function edDelete(dir, ids, history) {
                     const s = c.readInt32LE(i + o);
                     if (s < 0)
                         continue;
-                    const n = newOf.get(s);
+                    const n = newOf.get(s) ?? newOf.get(into?.get(s) ?? -1);
                     if (n === undefined)
                         titlesCleared++;
                     c.writeInt32LE(n ?? -1, i + o);

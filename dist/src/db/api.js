@@ -134,6 +134,7 @@ function buildReport(db, kind, plan, rowsRead) {
         duplicates: plan.duplicates.slice(0, 100000), dupSkipped: plan.dupSkipped,
         unknown: [...plan.unknown.values()].sort((a, b) => b.rows.length - a.rows.length).slice(0, 300).map(u => ({ key: `${u.label}|${(0, binary_1.norm)(u.value)}`, label: u.label, value: u.value, count: u.rows.length, rows: u.rows.slice(0, 5), suggestions: suggestNames(db, u.label, u.value) })),
     };
+    rep.notes.push(...plan.notes ?? []);
     if (plan.errors.length > 500)
         rep.errors.push(`... and ${plan.errors.length - 500} more errors`);
     for (const e of edits.slice(0, PREVIEW_ROWS))
@@ -273,6 +274,7 @@ async function importPeople(dir, kind, file, mode, apply) {
                 row.staff_id = pick >= 0 ? String(pick) : "";
             });
             opt.matchByName = false;
+            opt.otherNumbers = idMismatch > 0;
         }
         plan = (0, importer_2.planPeople)(db, kind, rows, opt);
         rep = buildReport(db, kind, plan, rows.length);

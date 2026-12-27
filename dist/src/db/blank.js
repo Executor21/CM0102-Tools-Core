@@ -84,7 +84,7 @@ function keepPlayersOnly(dir) {
     return compactPeople(dir, (db, sid) => db.po(sid) >= 0, false, false);
 }
 /** keeps the people for whom keep() is true; the rest are removed and everybody is renumbered (staff.dat only; the history files must be reset by the caller) */
-function compactPeople(dir, keep, backup, remapFav, keepJournal = false) {
+function compactPeople(dir, keep, backup, remapFav, keepJournal = false, into) {
     const db = new database_1.Database(dir);
     const kept = [];
     for (let sid = 0; sid < db.nStaff; sid++)
@@ -94,6 +94,21 @@ function compactPeople(dir, keep, backup, remapFav, keepJournal = false) {
         throw new binary_1.CMError("nobody would be left in the database");
     const newOf = new Map();
     kept.forEach((sid, i) => newOf.set(sid, i));
+    // a merge: links to a person who goes point to the one who stays in his place
+    for (const [s, k] of into ?? [])
+        if (!newOf.has(s) && newOf.has(k))
+            newOf.set(s, newOf.get(k));
+    // ... and who stays does not stand twice in one list, or in his own, because of it (`was` = the three numbers before)
+    const three = (b, off) => [0, 1, 2].map(k => b.readInt32LE(off + 4 * k));
+    const tidy = (b, off, self, was) => { if (into)
+        for (let k = 0; k < 3; k++) {
+            if (!into.has(was[k]))
+                continue;
+            const v = b.readInt32LE(off + 4 * k);
+            if (v >= 0 && (v === self || three(b, off).some((x, j) => j !== k && x === v)))
+                b.writeInt32LE(-1, off + 4 * k);
+        } };
+    const people = (b, off, self) => { const x = three(b, off), y = three(b, off + 12); remapIds(b, off, 6); tidy(b, off, self, x); tidy(b, off + 12, self, y); };
     const removed = db.nStaff - kept.length, L = db.L, v2 = db.layout === "v2";
     // people named in other people's records (favourite and disliked people, a manager's preferred player of each position) get their new numbers;
     // a person who is gone leaves the place empty. Numbers past the last person (left over in the SI databases) are nobody and stay.
@@ -130,14 +145,14 @@ function compactPeople(dir, keep, backup, remapFav, keepJournal = false) {
                 const f = Buffer.from(db.sbuf.subarray(db.pfOff + pi * S.PREF_SIZE, db.pfOff + (pi + 1) * S.PREF_SIZE));
                 f.writeInt32LE(pf.length, 0);
                 rec.writeInt32LE(pf.length, L.pf_ptr);
-                remapIds(f, S.PREF_STAFF, 6);
+                people(f, S.PREF_STAFF, newId);
                 pf.push(f);
             }
             else
                 rec.writeInt32LE(-1, L.pf_ptr);
         }
         if (!v2)
-            remapIds(rec, S.V1_PREF_STAFF, 6);
+            people(rec, S.V1_PREF_STAFF, newId);
         st.push(rec);
     });
     db.sbuf = Buffer.concat([...st, ...np, ...pl, ...pf]);
@@ -151,13 +166,15 @@ function compactPeople(dir, keep, backup, remapFav, keepJournal = false) {
         const cb = db.clubBuf(c);
         if (!cb)
             continue;
-        const [buf, o] = cb;
+        const [buf, o] = cb, fav = three(buf, o + S.C_FAVSTAFF), dis = three(buf, o + S.C_DISSTAFF);
         for (let k = 0; k < 3; k++) {
             for (const off of [S.C_FAVSTAFF, S.C_DISSTAFF]) {
                 const old = remapFav ? buf.readInt32LE(o + off + 4 * k) : -1;
                 buf.writeInt32LE(newOf.get(old) ?? -1, o + off + 4 * k);
             }
         }
+        tidy(buf, o + S.C_FAVSTAFF, -1, fav);
+        tidy(buf, o + S.C_DISSTAFF, -1, dis);
         db.writeRoster(c, new Array(S.ROSTER_N).fill(-1));
     }
     db.repairDerived();

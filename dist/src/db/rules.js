@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.LEINSTER_CLUBS = void 0;
+exports.CONFERENCE_MAX = exports.LEINSTER_CLUBS = void 0;
 exports.isCodeName = isCodeName;
 exports.isKeyName = isKeyName;
 exports.withKeyRename = withKeyRename;
@@ -43,6 +43,7 @@ exports.minClubs = minClubs;
 exports.cityInLeinster = cityInLeinster;
 exports.divisionCounts = divisionCounts;
 exports.divisionMoveProblem = divisionMoveProblem;
+exports.divisionProblems = divisionProblems;
 exports.codeNameProblems = codeNameProblems;
 exports.gameRuleProblems = gameRuleProblems;
 // What the game (cm0102.exe 3.9.68) does not accept, found in its code with the help of the CM 01/02 Bosman Edition source:
@@ -120,6 +121,32 @@ function divisionMoveProblem(db, club, from, to, counts = divisionCounts(db)) {
         return `the game knows only its own 12 clubs in the American Major League - ${db.clubNames[club]} cannot be put there`;
     return null;
 }
+/** What is wrong with the divisions after all of these moves together (club -> new division). Clubs that change places are fine.
+ *  `clubs` = moves that can be left out to put it right. */
+function divisionProblems(db, moves) {
+    const before = divisionCounts(db), after = new Map(before), out = [], old = (c) => db.cbuf.readInt32LE(c * S.CLUB_SIZE + S.C_DIV);
+    for (const [c, to] of moves) {
+        const from = old(c);
+        if (from === to)
+            continue;
+        if (from >= 0)
+            after.set(from, (after.get(from) ?? 0) - 1);
+        if (to >= 0)
+            after.set(to, (after.get(to) ?? 0) + 1);
+    }
+    for (const id of new Set([...before.keys(), ...after.keys()])) {
+        const name = db.comps[id] ?? "", min = minClubs(name), was = before.get(id) ?? 0, now = after.get(id) ?? 0, own = config_1.CONFIG.originalName("comp", name);
+        if (min && now < min && now < was)
+            out.push({ text: `${name} must keep at least ${min} clubs (the game cannot start a new game with fewer) - it would have ${now}`, clubs: [...moves].filter(([c, to]) => old(c) === id && to !== id).map(x => x[0]) });
+        const into = [...moves].filter(([c, to]) => to === id && old(c) !== id).map(x => x[0]);
+        if (own === "American Major League" && into.length)
+            out.push({ text: `the game knows only its own 12 clubs in the American Major League - ${into.map(c => db.clubNames[c]).join(", ")} cannot be put there`, clubs: into });
+        if (own === "English Conference" && now > exports.CONFERENCE_MAX && now > was)
+            out.push({ text: `${name} can have at most ${exports.CONFERENCE_MAX} clubs (the game stops with more) - it would have ${now}`, clubs: into });
+    }
+    return out;
+}
+exports.CONFERENCE_MAX = 22;
 /** the names of the "code" keys of Bosman Edition (found by name by the game's code, no box at the load) that no record holds */
 function codeNameProblems(have) {
     const sets = Object.fromEntries(Object.entries(have).map(([k, v]) => [k, new Set(v.map(n => low(config_1.CONFIG.originalName(k, String(n ?? "").trim()))))]));

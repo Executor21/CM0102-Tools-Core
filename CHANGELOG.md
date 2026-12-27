@@ -1,5 +1,13 @@
 # Changelog — cm0102-core
 
+## 3.0.0
+- **`db/fileids.ts`, new (`FilePairs`):** a number in an import file (club_id, nation1_id, division_id) is used only when it fits the name beside it. The numbers of another database go by the name. Before, people from another database came into the wrong clubs.
+- `db/importer.ts`: a staff_id that belongs to somebody else here is not used (`staffIdsOfAnother`), the preferred players of managers are left out when their numbers are those of another database, several clubs with one name need the club_id, a new link never starts from an old number past the last person, a job needs its player or staff data, and the divisions are judged after all rows.
+- `db/tools.ts`: `applyCompare` gives new people the club, nation and preferred players of the current database; a club that is not there is reported.
+- `db/tablemerge.ts`: all division moves are looked at together (`divisionProblems` in `db/rules.ts`), clubs with the same name are paired by nation.
+- `edMerge`, `edMergeMany`: favourite and disliked people, preferred players and awards follow the person who stays. A loan and a transfer in one season both stay.
+- Tests: `test/db/links30.test.ts` compares every link before and after on whole databases.
+
 ## 2.9.0
 - **`db/loadchecks.ts`: seven new checks** from the crash causes that CM0102 Rust 2.2 explains: `fa_cup_conf` (English Conference above 22 clubs), `leinster_cup` (exactly 12 Irish clubs of Leinster), `nation_rep` (reputation that is a multiple of 256), `euro_nations_max` (more than 60 nations in Europe), `senior_short` (senior side of a nation with more than 500 people), `nick_long` (common names of 32 letters or more), `name_brackets` (names with [ or {). `edValidate` shows them too. They have no automatic fix.
 - `db/rules.ts`: `cityInLeinster` and `LEINSTER_CLUBS`, used by the check and by `db/reslot.ts`.
