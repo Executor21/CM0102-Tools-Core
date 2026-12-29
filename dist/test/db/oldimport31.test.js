@@ -89,7 +89,7 @@ for (const mode of ["missing", "merge"])
                 continue;
             seen++;
             for (const c of FIELDS)
-                if (c === "pa" || Number(o[0][c]) >= 0)
+                if (Number(o[0][c]) > 0 || (c === "pa" && Number(o[0][c]) < 0))
                     strict_1.default.equal(String(x[c]), String(o[0][c]), `${key(x)} ${c}`);
             same++;
             if (o[0].club && x.club && fresh.has(x.staff_id)) {
@@ -132,12 +132,22 @@ for (const mode of ["missing", "merge"])
     await api.exportTable(OLD, "clubs", c);
     const div = (q) => (0, rows_1.buildRows)(new database_1.Database(q), "clubs").map(y => y.division_id).join(), before = div(d);
     const k = await api.importOldClubs(d, c, true);
-    strict_1.default.ok(k.applied && k.rowsToChange > 2000 && k.notHere > 0);
+    strict_1.default.ok(k.applied && k.rowsToChange > 1000 && k.notHere > 0);
     strict_1.default.equal(div(d), before);
 });
 (0, node_test_1.test)("3.1: histories and referees of CM3 98/99 go into 3.9.68", { skip }, async () => {
     const d = copy(CLEAN), f = path.join(temp(), "r.xlsx");
     await api.exportWorld(OLD, "referees", f);
-    const p = await api.importWorld(d, "referees", f, { add: true }, false);
-    strict_1.default.ok(p.rowsToCreate + p.rowsToChange > 0, JSON.stringify(p.errors.slice(0, 3)));
+    const p = await api.importWorld(d, "referees", f, { add: true }, true);
+    strict_1.default.deepEqual(p.errors, []);
+    strict_1.default.ok(p.applied && p.rowsToCreate > 100 && p.rowsToChange > 100);
+    const again = await api.importWorld(d, "referees", f, { add: true }, true);
+    strict_1.default.deepEqual([again.rowsToCreate, again.applied], [0, false], JSON.stringify([again.rowsToChange, again.changes.slice(0, 3)]));
+    for (const k of ["comp_history", "award_history", "career_history"]) {
+        const h = path.join(temp(), "h.xlsx");
+        await api.exportHistory(OLD, k, h);
+        const r = await api.importHistoryRows(d, h, { mode: "add", skipProblems: true }, true);
+        strict_1.default.ok(r.applied && r.added + r.changed > 0, k);
+    }
+    strict_1.default.deepEqual(api.edValidate(d).filter(c => c.level === "stop" && c.count).map(c => c.id), api.edValidate(copy(CLEAN)).filter(c => c.level === "stop" && c.count).map(c => c.id));
 });

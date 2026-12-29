@@ -33,6 +33,8 @@ const iso = (v: string | undefined): string => { try { return parseDate(v ?? "")
 const names = (r: InRow): string[] => [...new Set([norm(`${r.first_name ?? ""} ${r.second_name ?? ""}`), norm(r.common_name ?? "")])].filter(Boolean);
 const shift = (d: string, years: number): string => { const y = parseInt(d.slice(0, 4), 10) + years, md = d.slice(5); return `${y}-${md === "02-29" && !(y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? "02-28" : md}`; };
 
+/** In the databases of the game 0 means "not known", and the game makes up a value: such a 0 does not replace what is known here. In these fields it is a real number. */
+const ZERO = new Set(["caps", "goals", "squad_number"]);
 /** the job of somebody who has no player data: a player-manager is a manager, a player with coach data a coach */
 const STAFF_JOB: Record<number, number> = { 11: 8, 12: 5, 13: 6, 14: 7, 15: 8 };
 
@@ -70,7 +72,8 @@ async function plan(dir: string, kind: "players" | "nonplayers", file: string, o
   const unknown = new Map<string, { label: string; value: string; rows: number[] }>(), clubs = new Map<string, number>(), nations = new Map<string, number>();
   const club = (name: string, nation: number, row: number): number => {   // -1 = not here
     if (!name || ["-", "(none)", "none", "free agent"].includes(name.toLowerCase())) return -1;
-    const key = norm(name), use = opt.aliases?.[`club|${key}`] ?? name, ck = `${key}|${nation}`; let v = clubs.get(ck);
+    const key = norm(name), use = opt.aliases?.[`club|${key}`] ?? name; if (use === "-") return -1;   // "No club" was chosen for this name
+    const ck = `${key}|${nation}`; let v = clubs.get(ck);
     if (v === undefined) {
       const same = db.clubsNamed(use);
       if (same.length > 1) { const real = same.filter(c => clubNation(db, c) >= 0), own = real.filter(c => clubNation(db, c) === nation); v = real.length === 1 ? real[0] : own.length === 1 ? own[0] : -1; }   // several clubs with this name: the one with a nation, or the one of the person's nation
@@ -125,7 +128,7 @@ async function plan(dir: string, kind: "players" | "nonplayers", file: string, o
     // dates and values that the game does not have
     if (r.dob && !dob) r.dob = ""; const yob = int(r.year_of_birth); if (sid >= 0 || dob || !(yob >= 1920 && yob <= 2020)) r.year_of_birth = "";
     for (const k of ["contract_start", "contract_end"]) if (r[k]) { const d = iso(r[k]); const y = d ? parseInt(d, 10) + years : 0; r[k] = d.slice(0, 4) > "1900" && y > 1900 && y < 2100 ? shift(d, years) : ""; }   // 3.9.68 and 98/99 have a few years like 3004
-    for (const [k, f] of fields) { const v = int(r[k]); if ((r[k] ?? "") !== "" && !(v >= f.lo && v <= f.hi)) r[k] = ""; }
+    for (const [k, f] of fields) { const v = int(r[k]); if ((r[k] ?? "") !== "" && (!(v >= f.lo && v <= f.hi) || (v === 0 && sid >= 0 && !ZERO.has(k)))) r[k] = ""; }
     rows.push(r); rowNo.push(n);
   });
   attachPlayers(db, attach);
@@ -133,7 +136,8 @@ async function plan(dir: string, kind: "players" | "nonplayers", file: string, o
   // the rows of the plan are those of the short list: give them the numbers of the file
   const real = (n: number) => rowNo[n - 2] ?? n; for (const x of [...p.changes, ...p.creates, ...p.noPlace ?? []]) x.row = real(x.row);
   p.skipped = [...skipped, ...p.skipped.map(s => s.replace(/^row (\d+)/, (_m, d) => `row ${real(Number(d))}`))]; p.unknown = unknown; p.duplicates = [];
-  const base = buildReport(db, kind, p, raw.length), np = p.noPlace ?? [];
+  const base = buildReport(db, kind, p, raw.length); for (const u of base.unknown) u.suggestions = u.suggestions.filter(x => db.clubsNamed(x).some(c => clubNation(db, c) >= 0));   // an old club without a nation is no answer
+  const np = p.noPlace ?? [];
   const rep: OldReport = { ...base, dupSkipped: repeated, here, otherRole, similar, similarCount, noClub, noPlace: np.slice(0, LIST), noPlaceCount: np.length, ignoredColumns: cols.filter(c => c && !known.has(c)) };
   rep.notes.push(`${raw.length} rows: ${here} people are here already${opt.mode === "merge" ? " and take the values of the file" : " and stay as they are"}, ${rep.rowsToCreate} are added.`);
   if (otherRole) rep.notes.push(kind === "players" ? `${otherRole} players of the file are staff here${opt.mode === "merge" ? ": they get player data too" : " and stay as they are"}.` : `${otherRole} staff of the file are players here${opt.mode === "merge" ? ": they get staff data too" : " and stay as they are"}.`);
@@ -155,8 +159,8 @@ export async function importOldClubs(dir: string, file: string, apply: boolean):
     if (c >= db.nDom || seen.has(c)) c = -1;
     if (c < 0) { if (name) unknown.set(`club|${norm(name)}`, { label: "club", value: name, rows: [i + 2] }); return; }
     seen.add(c); const r: InRow = { club_id: String(c), long_name: db.clubName(c) };
-    for (const [k, f] of ranges) { const v = int(src[k]); if (v >= f.lo && v <= f.hi) r[k] = String(v); }
-    const rep = int(src.reputation); if (rep >= 0 && rep <= 20) r.reputation = String(rep);
+    for (const [k, f] of ranges) { const v = int(src[k]); if (v !== 0 && v >= f.lo && v <= f.hi) r[k] = String(v); }   // 0 = not known
+    const rep = int(src.reputation); if (rep > 0 && rep <= 20) r.reputation = String(rep);
     rows.push(r); rowNo.push(i + 2);
   });
   const p = planClubs(db, rows); for (const e of p.clubEdits) e.row = rowNo[e.row - 2] ?? e.row; p.unknown = unknown;

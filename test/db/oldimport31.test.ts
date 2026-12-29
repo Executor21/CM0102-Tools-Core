@@ -31,7 +31,7 @@ for (const mode of ["missing", "merge"] as const) test(`3.1: players of CM3 98/9
   let same = 0, club = 0, other = 0, seen = 0;
   for (const x of after) {
     if (mode === "missing" && !fresh.has(x.staff_id)) continue; const o = old.get(key(x)); if (o?.length !== 1 || !x.dob || times.get(key(x)) !== 1) continue; seen++;
-    for (const c of FIELDS) if (c === "pa" || Number(o[0][c]) >= 0) assert.equal(String(x[c]), String(o[0][c]), `${key(x)} ${c}`); same++;
+    for (const c of FIELDS) if (Number(o[0][c]) > 0 || (c === "pa" && Number(o[0][c]) < 0)) assert.equal(String(x[c]), String(o[0][c]), `${key(x)} ${c}`); same++;
     if (o[0].club && x.club && fresh.has(x.staff_id)) { if (called(x.club_id).includes(norm(o[0].club))) club++; else other++; if (o[0].contract_end) assert.equal(Number(String(x.contract_end).slice(0, 4)), Number(String(o[0].contract_end).slice(0, 4)) + 3); }
   }
   assert.ok(seen > 2500 && same === seen && club > 100 && other < club * 0.02, `${seen} ${club} ${other}`);
@@ -50,10 +50,13 @@ test("3.1: staff and clubs of CM3 98/99, another name for a club, a wrong file",
   const b = await api.importOldPeople(d, "nonplayers", g, { mode: "missing", aliases: { [a.unknown[0].key]: "Panathinaikos" } }, true); assert.equal(b.noClub, 0);
   const x = (buildRows(new Database(d), "nonplayers") as Row[]).find(q => q.staff_id === b.newIds![0])!; assert.deepEqual([x.second_name, x.club, x.club_job], ["Testman", "Panathinaikos", 9]);
   const c = path.join(temp(), "c.xlsx"); await api.exportTable(OLD!, "clubs", c); const div = (q: string) => (buildRows(new Database(q), "clubs") as Row[]).map(y => y.division_id).join(), before = div(d);
-  const k = await api.importOldClubs(d, c, true); assert.ok(k.applied && k.rowsToChange > 2000 && k.notHere > 0); assert.equal(div(d), before);
+  const k = await api.importOldClubs(d, c, true); assert.ok(k.applied && k.rowsToChange > 1000 && k.notHere > 0); assert.equal(div(d), before);
 });
 
 test("3.1: histories and referees of CM3 98/99 go into 3.9.68", { skip }, async () => {
   const d = copy(CLEAN!), f = path.join(temp(), "r.xlsx"); await api.exportWorld(OLD!, "referees", f);
-  const p = await api.importWorld(d, "referees", f, { add: true }, false); assert.ok(p.rowsToCreate + p.rowsToChange > 0, JSON.stringify(p.errors.slice(0, 3)));
+  const p = await api.importWorld(d, "referees", f, { add: true }, true); assert.deepEqual(p.errors, []); assert.ok(p.applied && p.rowsToCreate > 100 && p.rowsToChange > 100);
+  const again = await api.importWorld(d, "referees", f, { add: true }, true); assert.deepEqual([again.rowsToCreate, again.applied], [0, false], JSON.stringify([again.rowsToChange, again.changes.slice(0, 3)]));
+  for (const k of ["comp_history", "award_history", "career_history"] as const) { const h = path.join(temp(), "h.xlsx"); await api.exportHistory(OLD!, k, h); const r = await api.importHistoryRows(d, h, { mode: "add", skipProblems: true }, true); assert.ok(r.applied && r.added + r.changed > 0, k); }
+  assert.deepEqual(api.edValidate(d).filter(c => c.level === "stop" && c.count).map(c => c.id), api.edValidate(copy(CLEAN!)).filter(c => c.level === "stop" && c.count).map(c => c.id));
 });

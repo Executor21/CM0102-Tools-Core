@@ -57,6 +57,8 @@ catch {
 } };
 const names = (r) => [...new Set([(0, binary_1.norm)(`${r.first_name ?? ""} ${r.second_name ?? ""}`), (0, binary_1.norm)(r.common_name ?? "")])].filter(Boolean);
 const shift = (d, years) => { const y = parseInt(d.slice(0, 4), 10) + years, md = d.slice(5); return `${y}-${md === "02-29" && !(y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? "02-28" : md}`; };
+/** In the databases of the game 0 means "not known", and the game makes up a value: such a 0 does not replace what is known here. In these fields it is a real number. */
+const ZERO = new Set(["caps", "goals", "squad_number"]);
 /** the job of somebody who has no player data: a player-manager is a manager, a player with coach data a coach */
 const STAFF_JOB = { 11: 8, 12: 5, 13: 6, 14: 7, 15: 8 };
 async function importOldPeople(dir, kind, file, opt, apply) {
@@ -123,7 +125,10 @@ async function plan(dir, kind, file, opt, years) {
     const club = (name, nation, row) => {
         if (!name || ["-", "(none)", "none", "free agent"].includes(name.toLowerCase()))
             return -1;
-        const key = (0, binary_1.norm)(name), use = opt.aliases?.[`club|${key}`] ?? name, ck = `${key}|${nation}`;
+        const key = (0, binary_1.norm)(name), use = opt.aliases?.[`club|${key}`] ?? name;
+        if (use === "-")
+            return -1; // "No club" was chosen for this name
+        const ck = `${key}|${nation}`;
         let v = clubs.get(ck);
         if (v === undefined) {
             const same = db.clubsNamed(use);
@@ -259,7 +264,7 @@ async function plan(dir, kind, file, opt, years) {
             } // 3.9.68 and 98/99 have a few years like 3004
         for (const [k, f] of fields) {
             const v = int(r[k]);
-            if ((r[k] ?? "") !== "" && !(v >= f.lo && v <= f.hi))
+            if ((r[k] ?? "") !== "" && (!(v >= f.lo && v <= f.hi) || (v === 0 && sid >= 0 && !ZERO.has(k))))
                 r[k] = "";
         }
         rows.push(r);
@@ -274,7 +279,10 @@ async function plan(dir, kind, file, opt, years) {
     p.skipped = [...skipped, ...p.skipped.map(s => s.replace(/^row (\d+)/, (_m, d) => `row ${real(Number(d))}`))];
     p.unknown = unknown;
     p.duplicates = [];
-    const base = (0, api_1.buildReport)(db, kind, p, raw.length), np = p.noPlace ?? [];
+    const base = (0, api_1.buildReport)(db, kind, p, raw.length);
+    for (const u of base.unknown)
+        u.suggestions = u.suggestions.filter(x => db.clubsNamed(x).some(c => (0, importer_1.clubNation)(db, c) >= 0)); // an old club without a nation is no answer
+    const np = p.noPlace ?? [];
     const rep = { ...base, dupSkipped: repeated, here, otherRole, similar, similarCount, noClub, noPlace: np.slice(0, LIST), noPlaceCount: np.length, ignoredColumns: cols.filter(c => c && !known.has(c)) };
     rep.notes.push(`${raw.length} rows: ${here} people are here already${opt.mode === "merge" ? " and take the values of the file" : " and stay as they are"}, ${rep.rowsToCreate} are added.`);
     if (otherRole)
@@ -312,11 +320,11 @@ async function importOldClubs(dir, file, apply) {
         const r = { club_id: String(c), long_name: db.clubName(c) };
         for (const [k, f] of ranges) {
             const v = int(src[k]);
-            if (v >= f.lo && v <= f.hi)
+            if (v !== 0 && v >= f.lo && v <= f.hi)
                 r[k] = String(v);
-        }
+        } // 0 = not known
         const rep = int(src.reputation);
-        if (rep >= 0 && rep <= 20)
+        if (rep > 0 && rep <= 20)
             r.reputation = String(rep);
         rows.push(r);
         rowNo.push(i + 2);

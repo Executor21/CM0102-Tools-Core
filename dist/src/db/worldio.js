@@ -357,6 +357,9 @@ async function importWorld(dir, kind, file, o = {}, apply = false) {
     const other = asked >= 5 && fit < asked * 0.6;
     if (other)
         rep.notes.push(`The numbers of the file belong to another database (${fit} of ${asked} fit), so the records are found by their names.`);
+    // referees of another database: a city that is not here is left empty, and a row that cannot be used is left out and told, it does not stop the others
+    const easy = other && kind === "referees", out = [];
+    let cellsLeft = 0;
     const taken = new Map();
     let missing = 0;
     const lost = [], created = [];
@@ -364,7 +367,7 @@ async function importWorld(dir, kind, file, o = {}, apply = false) {
     for (let k = 0; k < total; k++) {
         if (k % 100 === 0)
             (0, progress_1.progress)("check", k, total);
-        const r = rows[k], line = k + 2, bad = (e) => { rep.errors.push(`row ${line}: ${e?.message ?? e}`); }, id = other ? -1 : rowId(r), name = rowName(r);
+        const r = rows[k], line = k + 2, bad = (e) => { (easy ? out : rep.errors).push(`row ${line}: ${e?.message ?? e}`); }, id = other ? -1 : rowId(r), name = rowName(r);
         let i = -1;
         if (!other && (r[idc] ?? "") !== "" && id < 0) {
             bad(`${idc} must be a number (is "${r[idc]}")`);
@@ -410,6 +413,14 @@ async function importWorld(dir, kind, file, o = {}, apply = false) {
                 bad(`a new record needs ${need.join(", ")}`);
                 continue;
             }
+            if (easy)
+                try {
+                    w.nations().find(r.nation);
+                }
+                catch (e) {
+                    bad(e);
+                    continue;
+                }
             i = w.add();
             fresh = true;
             created.push(i);
@@ -442,6 +453,10 @@ async function importWorld(dir, kind, file, o = {}, apply = false) {
                     fields.push({ name: c.name, old: c.name === "dob" ? (0, tableio_1.dmy)(String(old)) : old, new: c.name === "dob" ? (0, tableio_1.dmy)(String(now)) : now });
             }
             catch (e) {
+                if (easy) {
+                    cellsLeft++;
+                    continue;
+                }
                 bad(e);
                 wrong = true;
             }
@@ -470,6 +485,10 @@ async function importWorld(dir, kind, file, o = {}, apply = false) {
         }
     }
     (0, progress_1.progress)("check", total, total, true);
+    if (cellsLeft)
+        rep.notes.push(`${cellsLeft} cells were left out: the city is not in the database, or the value does not fit.`);
+    if (out.length)
+        rep.notes.push(`${out.length} rows were left out: ${out.slice(0, 8).join("; ")}${out.length > 8 ? "..." : ""}`);
     if (missing)
         rep.notes.push(CAN_ADD.has(kind) ? `${missing} records of the file are not in the database and were left out: ${lost.join(", ")}${missing > lost.length ? "..." : ""}` : `${missing} rows are not in the database and were left out (new ones are added inside the program): ${lost.join(", ")}${missing > lost.length ? "..." : ""}`);
     // two records with one name: the game finds nations and competitions by name

@@ -200,11 +200,13 @@ export async function importWorld(dir: string, kind: WorldKind, file: string, o:
   const other = asked >= 5 && fit < asked * 0.6;
   if (other) rep.notes.push(`The numbers of the file belong to another database (${fit} of ${asked} fit), so the records are found by their names.`);
 
+  // referees of another database: a city that is not here is left empty, and a row that cannot be used is left out and told, it does not stop the others
+  const easy = other && kind === "referees", out: string[] = []; let cellsLeft = 0;
   const taken = new Map<number, number>(); let missing = 0; const lost: string[] = [], created: number[] = [];
   const order = w.cols.filter(c => c.set && has.has(c.name));
   for (let k = 0; k < total; k++) {
     if (k % 100 === 0) progress("check", k, total);
-    const r = rows[k], line = k + 2, bad = (e: any) => { rep.errors.push(`row ${line}: ${e?.message ?? e}`); }, id = other ? -1 : rowId(r), name = rowName(r); let i = -1;
+    const r = rows[k], line = k + 2, bad = (e: any) => { (easy ? out : rep.errors).push(`row ${line}: ${e?.message ?? e}`); }, id = other ? -1 : rowId(r), name = rowName(r); let i = -1;
     if (!other && (r[idc] ?? "") !== "" && id < 0) { bad(`${idc} must be a number (is "${r[idc]}")`); continue; }
     if (id >= first) { bad(`${idc} ${id} is not in the database (it has ${first}): leave the cell empty for a new record`); continue; }
     if (id >= 0) i = id;
@@ -218,6 +220,7 @@ export async function importWorld(dir: string, kind: WorldKind, file: string, o:
     if (i < 0) {
       if (!CAN_ADD.has(kind) || !o.add) { missing++; if (lost.length < 8) lost.push(kind === "referees" ? `${r.first_name} ${r.second_name}` : r.name); continue; }
       const need = NEEDS[kind]!.filter(c => !r[c] || r[c] === "-"); if (need.length) { bad(`a new record needs ${need.join(", ")}`); continue; }
+      if (easy) try { w.nations().find(r.nation); } catch (e) { bad(e); continue; }
       i = w.add(); fresh = true; created.push(i);
     } else if (taken.has(i)) { bad(`it is the same record as row ${taken.get(i)}`); continue; }
     taken.set(i, line);
@@ -230,7 +233,7 @@ export async function importWorld(dir: string, kind: WorldKind, file: string, o:
       try {
         if (c.name === "name" && (kind === "club_competitions" || kind === "nation_competitions" || kind === "nations")) { const p = renameProblem(kind === "nations" ? "nation" : "comp", String(old), v); if (p) throw new CMError(p); }
         c.set!(i, v); const now = c.get(i); if (!same(old, now)) fields.push({ name: c.name, old: c.name === "dob" ? dmy(String(old)) : old, new: c.name === "dob" ? dmy(String(now)) : now });
-      } catch (e) { bad(e); wrong = true; }
+      } catch (e) { if (easy) { cellsLeft++; continue; } bad(e); wrong = true; }
     }
     if (fresh && kind === "stadiums" && !r.seating && r.capacity) try { w.buf().writeInt32LE(w.buf().readInt32LE(i * 78 + 60), i * 78 + 64); } catch { /* the capacity was wrong: said above */ }
     if (fresh && kind === "referees" && r.ca && !r.pa) w.buf().writeInt16LE(Math.max(w.buf().readInt16LE(i * 43 + 30), w.buf().readInt16LE(i * 43 + 32)), i * 43 + 32);
@@ -240,6 +243,8 @@ export async function importWorld(dir: string, kind: WorldKind, file: string, o:
     else if (fields.length) { rep.rowsToChange++; rep.fieldsToChange += fields.length; if (rep.changes.length < SHOW) rep.changes.push({ row: line, id: i, title, fields }); }
   }
   progress("check", total, total, true);
+  if (cellsLeft) rep.notes.push(`${cellsLeft} cells were left out: the city is not in the database, or the value does not fit.`);
+  if (out.length) rep.notes.push(`${out.length} rows were left out: ${out.slice(0, 8).join("; ")}${out.length > 8 ? "..." : ""}`);
   if (missing) rep.notes.push(CAN_ADD.has(kind) ? `${missing} records of the file are not in the database and were left out: ${lost.join(", ")}${missing > lost.length ? "..." : ""}` : `${missing} rows are not in the database and were left out (new ones are added inside the program): ${lost.join(", ")}${missing > lost.length ? "..." : ""}`);
   // two records with one name: the game finds nations and competitions by name
   if (kind === "nations" || kind === "club_competitions" || kind === "nation_competitions") {
