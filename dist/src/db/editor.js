@@ -548,9 +548,8 @@ function edDelete(dir, ids, history, into) {
         throw new binary_1.CMError(`verification after delete failed (${e.message}) - restore the backup in ${r.backup}!`);
     }
 }
-/** job codes found in the SI database that the import/export tools do not name (worked out from who holds them:
- *  e.g. 17 = journalists such as José Manuel Delgado, 3 = chief executives such as Rick Parry) */
-exports.ALL_JOBS = { 0: "No job", ...S.JOB_NAMES, 2: "Director", 3: "Managing Director", 4: "Director of Football", 7: "Reserve Manager", 17: "Journalist / media" };
+/** the jobs that a person can be given: the names of schema.ts and "No job". 16 (Retired Player) is made by the game only, no database has it */
+exports.ALL_JOBS = Object.fromEntries(Object.entries({ 0: "No job", ...S.JOB_NAMES }).filter(([j]) => j !== "16"));
 function edLookups(dir) {
     const db = new database_1.Database(dir);
     const clubs = [...new Set(db.clubNames.slice(0, db.nDom).filter(Boolean))].sort((a, b) => a.localeCompare(b));

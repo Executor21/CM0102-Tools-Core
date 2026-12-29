@@ -1,5 +1,16 @@
 # Changelog — cm0102-core
 
+## 3.1.0
+- **`db/historyio.ts`, new:** `exportHistory` and `importHistoryRows` for the competition, award and career histories, one row of the file for each row of the table. "add" adds and changes, "replace" gives each competition, award or person of the file exactly its rows. Numbers of another database go by name, a file that was not changed writes nothing, and a last winner without a nation is refused. `historyFileKind` tells such a file from a list of real winners for `importHistory`.
+- **`db/worldio.ts`, new** (written for CM0102 Nexus): `exportWorld` and `importWorld` for referees, cities, stadiums, club and national competitions and nations, with every field.
+- **`db/oldimport.ts`, new:** `importOldPeople` and `importOldClubs` bring the Excel or CSV export of CM3 98/99, CM 99/00, CM 00/01 or any other database into the open one. "missing" adds only the people who are not here, "merge" also gives the people who are here the values of the file. People go by name and date of birth, clubs and nations by name (`aliases` for clubs with another name). Somebody with an unknown club or no free place comes without a club, or stays where he is. People who are probably here under another date of birth are left out and listed. `contractYears` moves the contracts. Clubs keep their divisions.
+- `db/importer.ts`: option `noPlace: "free"`, `findByName`, `attachPlayers`.
+- **CM 98/99 opens.** Its staff.dat has a table of its own (number 8, 20 empty rows) between the people and the non-players. `Database` keeps it apart (`mid`) and writes it back.
+- `JOB_NAMES` has every job of the game: 2 Managing Director, 3 General Manager, 4 Director of Football, 7 Reserve Team Manager, 16 Retired Player, 17 Media Pundit are new. `ALL_JOBS` uses the same names (it called 2 Director, 3 Managing Director and 17 Journalist / media) and leaves out 16.
+- New check `player_staff`: people with the job Player who have only a coach's data (107 on 3.9.68). `fixPlayerStaff` makes them coaches; those younger than 29 get player data, because the game changes the date of birth of staff of that age. `job_records` does not list them any more. The pure staff export leaves them out.
+- `dataFolder` finds the Data folder of a game folder, `dbInfo` says which game it is.
+- Tests: `test/db/histories31.test.ts`, `test/db/worldio.test.ts`, `test/db/oldimport31.test.ts`.
+
 ## 3.0.0
 - **`db/fileids.ts`, new (`FilePairs`):** a number in an import file (club_id, nation1_id, division_id) is used only when it fits the name beside it. The numbers of another database go by the name. Before, people from another database came into the wrong clubs.
 - `db/importer.ts`: a staff_id that belongs to somebody else here is not used (`staffIdsOfAnother`), the preferred players of managers are left out when their numbers are those of another database, several clubs with one name need the club_id, a new link never starts from an old number past the last person, a job needs its player or staff data, and the divisions are judged after all rows.

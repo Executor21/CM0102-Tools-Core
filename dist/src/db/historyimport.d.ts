@@ -75,6 +75,8 @@ export declare function readSeason(t: string): {
 } | null;
 export declare function readHistoryFile(file: string): Promise<FileData>;
 export declare function openAtStart(name: string, nation: string): boolean;
+/** letters that the game's text does not have lose their accent; what is still unknown goes */
+export declare const fit: (s: string) => string;
 /** what Import History would do; nothing is written */
 export declare function previewHistory(dir: string, file: string, a?: HistoryArgs): Promise<HistoryPlan>;
 /** writes it, as one change */

@@ -33,6 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.fit = void 0;
 exports.readSeason = readSeason;
 exports.readHistoryFile = readHistoryFile;
 exports.openAtStart = openAtStart;
@@ -189,6 +190,7 @@ const fit = (s) => { let t = ""; for (const ch of s.normalize("NFC")) {
             if ((0, text_1.canEncodeCp)(x.codePointAt(0)))
                 t += x;
 } return t.replace(/\s+/g, " ").trim().slice(0, 50); };
+exports.fit = fit;
 function build(dir, data, a) {
     const j = (0, database_1.readJournal)(dir);
     if (j)
@@ -451,7 +453,7 @@ function build(dir, data, a) {
         } return i; };
         /** a person: the one of the database when only one has the name and the age fits, else the name alone */
         const put = (r, k, who, year, points) => {
-            const p = 10 + 16 * k, nm = fit(who);
+            const p = 10 + 16 * k, nm = (0, exports.fit)(who);
             r.writeInt32LE(-1, p);
             r.writeInt32LE(-1, p + 4);
             r.writeInt32LE(-1, p + 8);
@@ -480,7 +482,7 @@ function build(dir, data, a) {
         const todo = Array.from({ length: Math.floor(sc.length / SC) }, (_, i) => { const name = (0, text_1.decodeText)(sc, i * SC + 4, 51); return { id: i, name, old: mine.get(i) ?? [], file: files.get((0, binary_1.norm)(name)) }; }).filter(c => c.name && (c.file || (c.old.length && a.start !== undefined)));
         const shifts = new Map(), tally = new Map();
         for (const c of todo) {
-            const s = c.file && c.old.length ? findShift(new Map(c.old.map(r => [r.year, [nameAt(r, 0)]])), new Map([...c.file.values()].map(r => [r.year, [fit(r.who[0])]]))) : null;
+            const s = c.file && c.old.length ? findShift(new Map(c.old.map(r => [r.year, [nameAt(r, 0)]])), new Map([...c.file.values()].map(r => [r.year, [(0, exports.fit)(r.who[0])]]))) : null;
             shifts.set(c.id, s);
             if (s !== null)
                 tally.set(s, (tally.get(s) ?? 0) + c.old.length);
@@ -495,7 +497,7 @@ function build(dir, data, a) {
             if (c.file)
                 for (const x of c.file.values()) {
                     const y = x.year + s, was = keep.filter(r => r.year === y);
-                    if (y > cap || y < 1 || !fit(x.who[0]))
+                    if (y > cap || y < 1 || !(0, exports.fit)(x.who[0]))
                         continue;
                     if (!was.length) {
                         const r = Buffer.alloc(SH);
@@ -511,11 +513,11 @@ function build(dir, data, a) {
                     // places that are empty, and people of whom the database has only the first name ("Marco" for Marco van Basten)
                     let put1 = 0;
                     for (const k of [0, 1, 2]) {
-                        const now = nameAt(was[0], k), nw = fit(x.who[k]);
+                        const now = nameAt(was[0], k), nw = (0, exports.fit)(x.who[k]);
                         if (!nw || (0, binary_1.loose)(now) === (0, binary_1.loose)(nw))
                             continue;
                         const part = !!now && was[0].buf.readInt32LE(18 + 16 * k) < 0 && !now.includes(" ") && (0, binary_1.loose)(nw.split(" ")[0]) === (0, binary_1.loose)(now);
-                        if (part || (!now && (k === 0 || (0, binary_1.loose)(nameAt(was[0], 0)) === (0, binary_1.loose)(fit(x.who[0]))))) {
+                        if (part || (!now && (k === 0 || (0, binary_1.loose)(nameAt(was[0], 0)) === (0, binary_1.loose)((0, exports.fit)(x.who[0]))))) {
                             put(was[0].buf, k, x.who[k], x.year, was[0].buf.readInt32LE(22 + 16 * k) || x.points[k]);
                             put1++;
                         }

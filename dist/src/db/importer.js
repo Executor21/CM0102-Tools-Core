@@ -33,9 +33,10 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.DOB_MAX = exports.DOB_MIN = void 0;
+exports.clubNation = exports.DOB_MAX = exports.DOB_MIN = void 0;
 exports.fuzzyFind = fuzzyFind;
 exports.editDistance = editDistance;
+exports.findByName = findByName;
 exports.repFromValue = repFromValue;
 exports.personIndex = personIndex;
 exports.defaultPlayer = defaultPlayer;
@@ -44,6 +45,7 @@ exports.staffIdsOfAnother = staffIdsOfAnother;
 exports.findFileDuplicates = findFileDuplicates;
 exports.planPeople = planPeople;
 exports.planClubs = planClubs;
+exports.attachPlayers = attachPlayers;
 exports.applyPlan = applyPlan;
 const binary_1 = require("./binary");
 const database_1 = require("./database");
@@ -135,6 +137,26 @@ function editDistance(a, b, max) {
 const looseCache = new WeakMap();
 let curPairs = {};
 let curRow = 0, curAliases = {}, curUnknown = null;
+/** a name of the file in a list of names of the database: as it is, by letters and digits only, or with a few unknown characters. `guess` = also one or two other letters */
+function findByName(lookup, name, guess) {
+    const v = lookup.get((0, binary_1.norm)(name));
+    if (v !== undefined)
+        return v;
+    let m = looseCache.get(lookup);
+    if (!m) {
+        m = new Map();
+        for (const [k, id] of lookup) {
+            const lk = (0, binary_1.loose)(k);
+            if (!m.has(lk))
+                m.set(lk, id);
+            else if (m.get(lk) !== id)
+                m.set(lk, -999);
+        }
+        looseCache.set(lookup, m);
+    }
+    const lv = m.get((0, binary_1.loose)(name)); // must be unambiguous
+    return lv === undefined ? fuzzyFind(lookup, name, guess) : lv === -999 ? undefined : lv;
+}
 function resolveFk(db, row, base, lookup, label, current) {
     const idv = row[base + "_id"] ?? "";
     let name = row[base] ?? "";
@@ -161,29 +183,11 @@ function resolveFk(db, row, base, lookup, label, current) {
         if (same.length > 1) {
             if (current !== undefined && same.includes(current))
                 return current;
-            throw new binary_1.CMError(`${same.length} clubs are called "${name}": write the club_id (${same.slice(0, 6).map(c => `${c} ${db.nationName(clubNation(db, c))}`).join(", ")})`);
+            throw new binary_1.CMError(`${same.length} clubs are called "${name}": write the club_id (${same.slice(0, 6).map(c => `${c} ${db.nationName((0, exports.clubNation)(db, c))}`).join(", ")})`);
         }
     }
-    if (v === undefined) {
-        // fallback: compare only letters/digits (names with odd characters); must be unambiguous
-        let m = looseCache.get(lookup);
-        if (!m) {
-            m = new Map();
-            for (const [k, id] of lookup) {
-                const lk = (0, binary_1.loose)(k);
-                if (!m.has(lk))
-                    m.set(lk, id);
-                else if (m.get(lk) !== id)
-                    m.set(lk, -999);
-            }
-            looseCache.set(lookup, m);
-        }
-        const lv = m.get((0, binary_1.loose)(name));
-        if (lv !== undefined && lv !== -999)
-            v = lv;
-        else if (lv === undefined)
-            v = fuzzyFind(lookup, name, !(label === "club" && curPairs.club?.other)); // a file of another database has clubs that are not here: "Ellon United" is not "Alton United"
-    }
+    if (v === undefined)
+        v = findByName(lookup, name, !(label === "club" && curPairs.club?.other)); // a file of another database has clubs that are not here: "Ellon United" is not "Alton United"
     if (v === undefined) {
         if (curUnknown) {
             const orig = row[base] ?? name, key = `${label}|${(0, binary_1.norm)(orig)}`;
@@ -433,6 +437,7 @@ function defaultPref(idx) {
     return pf;
 }
 const clubNation = (db, cid) => cid < 0 ? -1 : cid < db.nDom ? db.cbuf.readInt32LE(cid * S.CLUB_SIZE + S.C_NATION) : db.ncbuf.readInt32LE((cid - db.nDom) * S.CLUB_SIZE + S.C_NATION);
+exports.clubNation = clubNation;
 function prepareNew(db, kind, row0, futureSid, opt, fixes, notes = []) {
     if (kind === "staff")
         throw new binary_1.CMError("new people must be created from the Players or the Non-players sheet");
@@ -455,7 +460,7 @@ function prepareNew(db, kind, row0, futureSid, opt, fixes, notes = []) {
         note(`nation1 "${row.nation1 ?? ""}" not in database`);
     }
     if (fix && (nat === null || !(nat >= 0 && nat < db.nations.length))) {
-        let alt = clubNation(db, cl);
+        let alt = (0, exports.clubNation)(db, cl);
         if (!(alt >= 0 && alt < db.nations.length) && opt.fallbackNation)
             alt = db.nationId.get((0, binary_1.norm)(opt.fallbackNation)) ?? -1;
         if (alt >= 0 && alt < db.nations.length) {
@@ -889,6 +894,8 @@ function planPeople(db, kind, rows, opt) {
         moved.add(c.spec.futureSid);
         futureName.set(c.spec.futureSid, (c.spec.common || `${c.spec.first} ${c.spec.second}`));
     }
+    if (opt.noPlace === "free")
+        freePlaces(db, plan, mem, membersOf, moved);
     for (const cid of [...plan.touched].sort((a, b) => a - b)) {
         const { failed } = database_1.Database.buildRoster(plan.sim.get(cid));
         const bad = failed.filter(x => moved.has(x));
@@ -911,6 +918,54 @@ function planPeople(db, kind, rows, opt) {
         }
     }
     return plan;
+}
+/** the option noPlace: whoever finds no free place gives up the move. People who were in the club before keep their places. */
+function freePlaces(db, plan, mem, membersOf, moved) {
+    const createOf = new Map(plan.creates.map(c => [c.spec.futureSid, c])), changeOf = new Map(plan.changes.map(c => [c.id, c]));
+    const part = (j) => j === 1 ? "chair" : j >= 2 && j <= 4 ? "dir" : j === 5 || j === 12 || j === 14 ? "man" : j === 6 || j === 7 || j === 13 ? "ass" : j === 8 || j === 15 ? "coach" : String(j), squad = (j) => j >= 11 && j <= 15;
+    const todo = [...plan.touched];
+    plan.noPlace = [];
+    while (todo.length) {
+        const cid = todo.pop(), ml = membersOf(cid);
+        ml.sort((a, b) => a[0] - b[0]);
+        const before = new Set(database_1.Database.buildRoster(mem.get(cid) ?? []).failed);
+        for (;;) {
+            const failed = database_1.Database.buildRoster(ml).failed.filter(x => moved.has(x) || !before.has(x));
+            if (!failed.length)
+                break;
+            let out = [...failed].reverse().find(x => moved.has(x));
+            if (out === undefined) { // somebody who was here lost his place to a newcomer
+                const j = ml.find(m => m[0] === failed[0])[1];
+                out = [...ml].reverse().find(m => moved.has(m[0]) && (part(m[1]) === part(j) || (squad(j) && squad(m[1]))))?.[0];
+                if (out === undefined)
+                    break;
+            }
+            ml.splice(ml.findIndex(m => m[0] === out), 1);
+            moved.delete(out);
+            const c = createOf.get(out);
+            if (c) {
+                c.spec.club = -1;
+                if (c.spec.person === "nonplayer")
+                    c.spec.job = -1;
+                plan.noPlace.push({ row: c.row, name: c.spec.common || `${c.spec.first} ${c.spec.second}`, club: db.clubName(cid), stays: false });
+                continue;
+            }
+            const e = changeOf.get(out), o = db.so(out), old = db.sbuf.readInt32LE(o + S.S_CLUB), job = db.sbuf.readInt8(o + S.S_JOB_CLUB);
+            e.ch = e.ch.filter(x => !["club_id", "club_job", "contract_start", "contract_end", "wage", "squad_number"].includes(x.name));
+            plan.noPlace.push({ row: e.row, name: db.fullName(out), club: db.clubName(cid), stays: true });
+            if (old >= 0) {
+                if (old === cid) {
+                    ml.push([out, job]);
+                    ml.sort((a, b) => a[0] - b[0]);
+                }
+                else {
+                    membersOf(old).push([out, job]);
+                    todo.push(old);
+                }
+            }
+        }
+    }
+    plan.changes = plan.changes.filter(c => c.ch.length);
 }
 function planClubs(db, rows) {
     const plan = { changes: [], creates: [], clubEdits: [], errors: [], fixes: {}, skipped: [], rowErrors: new Map(), rowFixes: new Map(), touched: new Set(), sim: new Map(), duplicates: [], dupSkipped: 0, unknown: new Map() };
@@ -1004,6 +1059,17 @@ function attachNonPlayers(db, sids) {
     db.sbuf = Buffer.concat([old.subarray(0, at), ...recs, old.subarray(at)]);
     sids.forEach((sid, k) => db.sbuf.writeInt32LE(db.nNp + k, db.so(sid) + db.L.np_ptr));
     db.nNp += sids.length;
+    db.dirty.add("staff.dat");
+    db.resetMembers();
+}
+/** gives existing staff a (default) player record, like attachNonPlayers */
+function attachPlayers(db, sids) {
+    if (!sids.length)
+        return;
+    const recs = sids.map((_s, k) => defaultPlayer(db.nPl + k)), old = db.sbuf, at = db.pfOff;
+    db.sbuf = Buffer.concat([old.subarray(0, at), ...recs, old.subarray(at)]);
+    sids.forEach((sid, k) => db.sbuf.writeInt32LE(db.nPl + k, db.so(sid) + db.L.pl_ptr));
+    db.nPl += sids.length;
     db.dirty.add("staff.dat");
     db.resetMembers();
 }

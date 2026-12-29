@@ -35,6 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.utf8Repair = utf8Repair;
 exports.bosmanFolder = bosmanFolder;
+exports.fixPlayerStaff = fixPlayerStaff;
 exports.edValidate = edValidate;
 exports.edGameTarget = edGameTarget;
 exports.edValidateFix = edValidateFix;
@@ -62,7 +63,7 @@ const fixers2_1 = require("./fixers2");
 const linkcheck_1 = require("./linkcheck");
 const loadchecks_1 = require("./loadchecks");
 const editor_1 = require("./editor");
-const LEVEL = { no_place: "stop", job_records: "warn", no_place_nat: "info", game_keys: "stop", game_keys_new: "warn", game_keys_exe: "info", division_size: "stop", division_size_exe: "warn", setup_stop: "stop", squad_twice: "stop", u21_short: "warn", reserve_short: "warn", div_no_nation: "warn", zone_nations: "stop", zone_nations_exe: "warn", irish_size: "stop",
+const LEVEL = { no_place: "stop", job_records: "warn", player_staff: "warn", no_place_nat: "info", game_keys: "stop", game_keys_new: "warn", game_keys_exe: "info", division_size: "stop", division_size_exe: "warn", setup_stop: "stop", squad_twice: "stop", u21_short: "warn", reserve_short: "warn", div_no_nation: "warn", zone_nations: "stop", zone_nations_exe: "warn", irish_size: "stop",
     setup_warn: "warn", utf8_text: "warn", club_no_nation: "warn", name_index: "warn", name_runs: "warn", dob_range: "warn", derived: "warn", club_same_name: "info", brazil_cup: "warn", euro_cfg: "warn", euro_cfg_names: "stop",
     hist_orphan: "info", hist_year: "info", hist_noclub: "info", duplicates: "info", orphans: "info" };
 const MAX_EX = 25;
@@ -202,10 +203,12 @@ function collect(dir, target = "auto") {
     }
     step(2, "career history");
     // people and their records / places
-    const jobRec = [], dobBad = [], dupMap = new Map();
+    const jobRec = [], plStaff = [], dobBad = [], dupMap = new Map();
     for (let s = 0; s < db.nStaff; s++) {
         const o = db.so(s), job = db.sbuf.readInt8(o + S.S_JOB_CLUB), pl = db.po(s) >= 0, np = db.hasNp(s);
-        if ((job >= 11 && job <= 15 && !pl) || (job >= 12 && job <= 15 && !np))
+        if (job === S.JOB_PLAYER && !pl && np)
+            plStaff.push(`${name(s)}, ${db.clubName(db.sbuf.readInt32LE(o + S.S_CLUB)) || "no club"}: ${playerStaffFix(db, s) === "coach" ? "Coach" : "player data"}`);
+        else if ((job >= 11 && job <= 15 && !pl) || (job >= 12 && job <= 15 && !np))
             jobRec.push(`${name(s)}: ${editor_1.ALL_JOBS[job] ?? job} without ${!pl ? "player" : "staff"} data`);
         const r = (0, rows_1.staffRow)(db, s, "staff"), dob = String(r.dob);
         if (dob) {
@@ -220,6 +223,7 @@ function collect(dir, target = "auto") {
         }
     }
     add("job_records", "People whose job needs data they do not have", jobRec, "Give them the missing player / staff data", "E.g. a Player without player data: the game then makes up its own (random date of birth, attributes). The fix adds the data (attributes start at 10).");
+    add("player_staff", "People with the job Player who have only staff data", plStaff, "Make them coaches (younger than 29: give them player data)", "Their contract says Player, but the database has only a coach's data for them, so they stand among the staff in the export. The game then makes up its own player data. The fix gives them the job Coach. Those younger than 29 get player data instead (attributes start at 10), because the game gives a new date of birth to staff of that age. Somebody whose club has no free coach place stays as he is: use Change Role.");
     add("dob_range", "Dates of birth the game will change", dobBad, "Give them the nearest age the game accepts", "At a new game the game gives a new, random date of birth to a player younger than 14 or older than 50 and to other staff younger than 29 or older than 75 (their age on the first day, shown in brackets). This holds for the later seasons of CM 01/02 Bosman Edition too: it moves the whole database and keeps every age. With its rule option players_of_any_age, players of 10 to 60 and staff of 16 to 90 keep their dates. Change them in the editor if they matter.");
     const dups = [...dupMap.values()].filter(v => v.length > 1);
     add("duplicates", "Possible duplicates (same name and date of birth)", dups.map(v => `${name(v[0])}: staff_id ${v.join(", ")}`), null, "Look at them and delete the extra one if it is the same person.");
@@ -336,6 +340,42 @@ function collect(dir, target = "auto") {
     return { db, checks };
 }
 function readOpt(dir, f) { const p = path.join(dir, f); return fs.existsSync(p) ? fs.readFileSync(p) : null; }
+/** a person with the job Player and only a non-player record: a coach, or somebody so young (staff under 29 get a new date of birth from the game) that player data is right */
+function playerStaffFix(db, s) {
+    const o = db.so(s), d = (0, rows_1.staffRow)(db, s, "staff").dob, y = d ? db.sbuf.readInt16LE(o + S.S_DOB + 2) : db.sbuf.readInt16LE(o + S.S_YOB);
+    return y > 1800 && gameAge(d ? db.sbuf.readInt16LE(o + S.S_DOB) : 0, y) < AGES.staff[0] ? "player" : "coach";
+}
+function fixPlayerStaff(db) {
+    const r = { coaches: 0, players: 0 };
+    for (let s = 0; s < db.nStaff; s++) {
+        const o = db.so(s);
+        if (db.sbuf.readInt8(o + S.S_JOB_CLUB) !== S.JOB_PLAYER || db.po(s) >= 0 || !db.hasNp(s))
+            continue;
+        if (playerStaffFix(db, s) === "player") {
+            (0, editor_1.addRecord)(db, "pl", s);
+            r.players++;
+            continue;
+        }
+        const c = db.sbuf.readInt32LE(o + S.S_CLUB), before = c >= 0 ? new Set(database_1.Database.buildRoster(db.members().get(c) ?? []).failed) : null;
+        db.sbuf.writeInt8(8, o + S.S_JOB_CLUB);
+        db.resetMembers();
+        if (before) {
+            const m = db.members().get(c) ?? [];
+            if (database_1.Database.buildRoster(m).failed.some(x => x === s || !before.has(x))) {
+                db.sbuf.writeInt8(S.JOB_PLAYER, o + S.S_JOB_CLUB);
+                db.resetMembers();
+                continue;
+            }
+            db.updateRoster(c, m);
+        }
+        r.coaches++;
+    }
+    if (r.coaches || r.players) {
+        db.dirty.add("staff.dat");
+        db.resetMembers();
+    }
+    return r;
+}
 function edValidate(dir, target = "auto") { return collect(dir, target).checks; }
 /** which game folder the database sits in: "bosman" when a Bosman Edition game folder is found above it */
 function edGameTarget(dir) { const f = bosmanFolder(dir); return { bosman: !!f, folder: f ?? "" }; }
@@ -373,6 +413,11 @@ function edValidateFix(dir, ids, target = "auto") {
             db.extra.set(editor_1.HIST_FILE, b);
             db.setIndex(editor_1.HIST_TID, b.length / 17, 0);
         }
+    }
+    if (want.has("player_staff")) {
+        const r = fixPlayerStaff(db);
+        done.coaches = r.coaches;
+        done.player_data = r.players;
     }
     if (want.has("job_records")) {
         let n = 0;
@@ -421,7 +466,7 @@ function edValidateFix(dir, ids, target = "auto") {
     if (want.has("setup_warn")) {
         done.setup_skipped = (0, fixers2_1.fixSetupSkipped)(db, dir);
     }
-    if (want.has("derived") || want.has("squad_twice") || want.has("div_no_nation") || want.has("club_no_nation") || want.has("no_place")) {
+    if (want.has("derived") || want.has("squad_twice") || want.has("div_no_nation") || want.has("club_no_nation") || want.has("no_place") || want.has("player_staff")) {
         const r = db.repairDerived();
         done.recounted = r.rosters + r.names + r.nations;
     }
@@ -498,7 +543,7 @@ function edValidateFix(dir, ids, target = "auto") {
     (0, progress_1.trace)("fix: done");
     for (const id of want) {
         const c = after.find(x => x.id === id);
-        if (c && ["u21_short", "reserve_short", "division_size", "division_size_exe", "zone_nations", "zone_nations_exe", "euro_cfg_names", "div_no_nation", "club_no_nation", "no_place", "setup_warn", "dob_range", "hist_key", "hist_more", "eng_rep", "coach_slots", "links_kept", "links_awards"].includes(id)) {
+        if (c && ["u21_short", "reserve_short", "division_size", "division_size_exe", "zone_nations", "zone_nations_exe", "euro_cfg_names", "div_no_nation", "club_no_nation", "no_place", "player_staff", "setup_warn", "dob_range", "hist_key", "hist_more", "eng_rep", "coach_slots", "links_kept", "links_awards"].includes(id)) {
             if (c.count)
                 done[id + "_left"] = c.count;
             continue;

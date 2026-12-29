@@ -1,3 +1,4 @@
+import { Database } from "./database";
 import { LinkFinding, LinkShift } from "./linkcheck";
 /** stop: the game can stop with an error (or a new game cannot start); warn: the game plays but not as you expect; info: tidy-up */
 export type Level = "stop" | "warn" | "info";
@@ -18,6 +19,10 @@ export interface Check {
 export declare function utf8Repair(t: Buffer): Buffer | null;
 export type Target = "auto" | "original" | "bosman";
 export declare function bosmanFolder(dir: string): string | null;
+export declare function fixPlayerStaff(db: Database): {
+    coaches: number;
+    players: number;
+};
 export declare function edValidate(dir: string, target?: Target): Check[];
 /** which game folder the database sits in: "bosman" when a Bosman Edition game folder is found above it */
 export declare function edGameTarget(dir: string): {

@@ -37,10 +37,12 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.createBlank = exports.deletePeople = exports.addYouth = exports.edCheckReport = exports.setTraceSink = exports.setProgressSink = void 0;
+exports.dataFolder = dataFolder;
 exports.dbInfo = dbInfo;
 exports.exportTable = exportTable;
 exports.suggestNames = suggestNames;
 exports.buildReport = buildReport;
+exports.importSignature = importSignature;
 exports.dropImportSession = dropImportSession;
 exports.importFile = importFile;
 exports.importPeople = importPeople;
@@ -75,12 +77,29 @@ __exportStar(require("./deletes"), exports);
 __exportStar(require("./extras"), exports);
 var blank_2 = require("./blank");
 Object.defineProperty(exports, "deletePeople", { enumerable: true, get: function () { return blank_2.deletePeople; } });
+const GAME_EXES = [["cm3.exe", "CM3 98/99"], ["cm9900.exe", "CM 99/00"], ["cm0001.exe", "CM 00/01"], ["cm0102.exe", "CM 01/02"]];
+function gameOf(dir) { try {
+    const l = new Set(fs.readdirSync(path.dirname(path.resolve(dir))).map(f => f.toLowerCase()));
+    return GAME_EXES.find(([e]) => l.has(e))?.[1];
+}
+catch {
+    return undefined;
+} }
+/** the Data folder of a folder that somebody picked: itself, or the Data folder in it (a game folder) */
+function dataFolder(dir) {
+    if (fs.existsSync(path.join(dir, "index.dat")))
+        return dir;
+    const sub = fs.existsSync(dir) ? fs.readdirSync(dir).find(f => /^data$/i.test(f) && fs.existsSync(path.join(dir, f, "index.dat"))) : undefined;
+    if (!sub)
+        throw new binary_1.CMError(`index.dat not found in ${dir}`);
+    return path.join(dir, sub);
+}
 function dbInfo(dir) {
     const db = new database_1.Database(dir);
     return {
         dir, layout: db.layout, staff: db.nStaff, players: db.nPl, nonPlayers: db.nNp, clubs: db.nDom, nationClubs: db.nNat,
         nations: db.nations.length, competitions: db.comps.length, problems: db.problems, derived: db.derivedProblems(),
-        canCreatePeople: true,
+        canCreatePeople: true, game: gameOf(dir),
         interrupted: (() => { const j = (0, database_1.readJournal)(dir); return j ? { backup: j.backup, started: j.started } : undefined; })(),
     };
 }
@@ -89,7 +108,7 @@ async function exportTable(dir, kind, file, delimiter = ";", filter) {
     (0, progress_1.progress)("collect", 0, 0, true);
     let rows = (0, rows_1.buildRows)(db, kind);
     if (filter?.pureStaff && kind === "nonplayers")
-        rows = rows.filter(r => db.po(Number(r.staff_id)) < 0); // only people who are not also players (no player-managers etc.)
+        rows = rows.filter(r => db.po(Number(r.staff_id)) < 0 && r.club_job !== S.JOB_PLAYER); // only people who are not also players (no player-managers etc.), nor people with the job of a player (a fault of the database: Check Database, "player_staff")
     if (filter?.nation || filter?.club) {
         const nat = filter.nation ? (0, binary_1.norm)(filter.nation) : "", club = filter.club ? (0, binary_1.norm)(filter.club) : "";
         rows = rows.filter(r => {
@@ -418,6 +437,9 @@ __exportStar(require("./setup"), exports);
 __exportStar(require("./adapt"), exports);
 __exportStar(require("./historyimport"), exports);
 __exportStar(require("./historytemplate"), exports);
+__exportStar(require("./historyio"), exports);
+__exportStar(require("./worldio"), exports);
+__exportStar(require("./oldimport"), exports);
 __exportStar(require("./movedates"), exports);
 __exportStar(require("./oldnations"), exports);
 __exportStar(require("./oldclubs"), exports);

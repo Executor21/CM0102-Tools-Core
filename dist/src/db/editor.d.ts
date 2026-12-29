@@ -131,8 +131,7 @@ export declare function edDelete(dir: string, ids: number[], history?: HistRec[]
     titlesCleared: number;
     backup: string;
 };
-/** job codes found in the SI database that the import/export tools do not name (worked out from who holds them:
- *  e.g. 17 = journalists such as José Manuel Delgado, 3 = chief executives such as Rick Parry) */
+/** the jobs that a person can be given: the names of schema.ts and "No job". 16 (Retired Player) is made by the game only, no database has it */
 export declare const ALL_JOBS: Record<number, string>;
 export declare function edLookups(dir: string): {
     nations: string[];

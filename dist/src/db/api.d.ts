@@ -32,12 +32,15 @@ export interface DbInfo {
         nations: number;
     };
     canCreatePeople: boolean;
+    /** the game whose folder this is, by the exe beside the Data folder */ game?: string;
     /** an earlier write was interrupted: the folder may hold a mix of old and new files; restore this backup */
     interrupted?: {
         backup: string;
         started: string;
     };
 }
+/** the Data folder of a folder that somebody picked: itself, or the Data folder in it (a game folder) */
+export declare function dataFolder(dir: string): string;
 export declare function dbInfo(dir: string): DbInfo;
 export interface ExportFilter {
     nation?: string;
@@ -95,6 +98,8 @@ export interface Report {
 /** the closest names of the database for a name that was not found (clubs / nations) */
 export declare function suggestNames(db: Database, label: string, value: string): string[];
 export declare function buildReport(db: Database, kind: ImportKind, plan: Plan, rowsRead: number): Report;
+/** what the database folder and the import file looked like when a preview was made (a kept preview is only reused when nothing has changed) */
+export declare function importSignature(dir: string, kind: string, file: string, opt: ImportOptions): string;
 export declare function dropImportSession(): void;
 export declare function importFile(dir: string, kind: ImportKind, file: string, opt: ImportOptions, apply: boolean): Promise<Report>;
 export type PeopleMode = "new" | "merge" | "update";
@@ -120,6 +125,9 @@ export * from "./setup";
 export * from "./adapt";
 export * from "./historyimport";
 export * from "./historytemplate";
+export * from "./historyio";
+export * from "./worldio";
+export * from "./oldimport";
 export * from "./movedates";
 export * from "./oldnations";
 export * from "./oldclubs";

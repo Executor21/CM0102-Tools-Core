@@ -53,6 +53,13 @@ export interface Plan {
         rows: number[];
     }>;
     notes?: string[];
+    /** people of the file who found no free place in their club (option noPlace) */
+    noPlace?: {
+        row: number;
+        name: string;
+        club: string;
+        stays: boolean;
+    }[];
 }
 export interface DupRow {
     row: number;
@@ -74,6 +81,8 @@ export interface ImportOptions {
     ignoreStaffId?: boolean;
     /** the numbers of people in the file (staff_id, pref_...) are those of another database */
     otherNumbers?: boolean;
+    /** somebody whose job or squad has no free place in the club: undefined = an error, "free" = a new person comes without a club, somebody who is here already stays where he is (`Plan.noPlace`) */
+    noPlace?: "free";
     /** rows that still have an error are left out and listed, instead of blocking the whole import */
     skipInvalid?: boolean;
     fallbackNation?: string;
@@ -87,15 +96,20 @@ export declare const DOB_MIN = "1920-01-01", DOB_MAX = "2020-12-31";
 /** names with unknown characters on either side ("Br?ndbyernes" vs "Brondbyernes", "Weiß" vs "Weis") - must be unambiguous */
 export declare function fuzzyFind(lookup: Map<string, number>, name: string, guess?: boolean): number | undefined;
 export declare function editDistance(a: string, b: string, max: number): number;
+/** a name of the file in a list of names of the database: as it is, by letters and digits only, or with a few unknown characters. `guess` = also one or two other letters */
+export declare function findByName(lookup: Map<string, number>, name: string, guess: boolean): number | undefined;
 export declare function repFromValue(v: number): number;
 /** (name key, dob) -> staff ids, for matching sheets that have no staff_id */
 export declare function personIndex(db: Database, kind: ImportKind): Map<string, number[]>;
 export declare function defaultPlayer(idx: number): Buffer;
 export declare function defaultNonPlayer(idx: number): Buffer;
+export declare const clubNation: (db: Database, cid: number) => number;
 /** Are the staff_ids of the file those of another database? Yes when many of them have another name AND another date of birth here. */
 export declare function staffIdsOfAnother(db: Database, rows: InRow[]): boolean;
 /** Groups of rows of the file that describe the same person: same staff_id, or same name + date of birth + nation. */
 export declare function findFileDuplicates(db: Database, kind: ImportKind, rows: InRow[], opt: ImportOptions): DupGroup[];
 export declare function planPeople(db: Database, kind: ImportKind, rows: InRow[], opt: ImportOptions): Plan;
 export declare function planClubs(db: Database, rows: InRow[]): Plan;
+/** gives existing staff a (default) player record, like attachNonPlayers */
+export declare function attachPlayers(db: Database, sids: number[]): void;
 export declare function applyPlan(db: Database, plan: Plan): number[];

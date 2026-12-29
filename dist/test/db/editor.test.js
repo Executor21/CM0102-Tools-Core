@@ -389,7 +389,7 @@ for (const v of ["v1", "v2"])
     (0, node_test_1.test)(`${v}: validation finds and fixes history lines, missing player data and counters`, async () => {
         const { edValidate, edValidateFix } = await Promise.resolve().then(() => __importStar(require("../../src/db/api")));
         const d = withHistory(v);
-        // a history line with a bad year, and a Player without player data
+        // a history line with a bad year, and a Player/Manager without player data (a Player without it: histories31.test.ts)
         const recs = (0, api_1.readHistory)(d);
         recs.push({ staff: 1, year: 1930, club: 0, loan: false, apps: 1, goals: 0 });
         fs.writeFileSync(path.join(d, "staff_history.dat"), (0, api_1.encodeHistory)(recs));
@@ -400,7 +400,7 @@ for (const v of ["v1", "v2"])
         fs.writeFileSync(ip, (0, blank_1.writeIndex)(head, entries));
         const staffOnly = (0, api_1.edList)(d, "nonplayers", "").rows.find(r => !(0, api_1.edGet)(d, r.staff_id).isPlayer).staff_id;
         const db = new database_1.Database(d);
-        db.sbuf.writeInt8(11, db.so(staffOnly) + 61);
+        db.sbuf.writeInt8(12, db.so(staffOnly) + 61);
         db.dirty.add("staff.dat");
         db.save(false);
         const c = edValidate(d), get = (id) => c.find((x) => x.id === id);

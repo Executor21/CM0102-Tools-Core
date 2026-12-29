@@ -19,6 +19,8 @@ export declare class Database {
     L: S.Layout;
     sbuf: Buffer;
     tail: Buffer;
+    /** table 8 of staff.dat (CM 98/99: 20 rows of 8 bytes, all empty), between the people and the non-players. Kept apart, so that the places in sbuf are the same for every game */
+    mid: Buffer;
     nStaff: number;
     nNp: number;
     nPl: number;
