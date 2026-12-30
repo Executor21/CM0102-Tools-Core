@@ -5,6 +5,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { adaptApply } from "../../src/db/adapt";
+import { readIndex } from "../../src/db/blank";
 import { dropLaterWinners, moveWinners } from "../../src/db/fityears";
 import { decodeText, encodeText } from "../../src/db/text";
 import { CLUB_SIZE as CLUB, COMP_SIZE as COMP } from "../../src/db/schema";
@@ -69,4 +70,14 @@ test("1970-71: the last CONCACAF Champions Cup has a runner-up for the World Clu
   const top = path.join(DB, "Old Patches", "CM 70-71"), x = out(path.join(top, "Data"), { startYear: 1970 }), cup = nameList(x.b("club_comp.dat"), COMP).indexOf("CONCACAF Champions Cup"), h = x.b("club_comp_history.dat"); let last = -1;
   for (let i = 0; i < h.length; i += 26) if (h.readInt32LE(i + 4) === cup && (last < 0 || h.readInt16LE(i + 8) > h.readInt16LE(last + 8))) last = i;
   assert.equal(h.readInt16LE(last + 8), 1970); assert.ok(h.readInt32LE(last + 14) >= 0); assert.notEqual(h.readInt32LE(last + 14), h.readInt32LE(last + 10));
+});
+
+test("Saturn v7: the Confederations Cup is one of national teams, not Northern Irish Group C; the Asian Games have winners of Asia", { skip: !sat || !GAME }, () => {
+  const v7 = fs.readdirSync(sat).find(n => /\(v7\)/.test(n))!, x = out(path.join(sat, v7, "Data"), { winnersBy: -17 }), nc = x.b("nation_comp.dat"), cups = nameList(nc, COMP), cc = nameList(x.b("club_comp.dat"), COMP), D = x.b("club.dat").length / CLUB, nat = nameList(x.b("nation.dat"), 290), h = x.b("nation_comp_history.dat");
+  assert.deepEqual(cups, nameList(fs.readFileSync(path.join(GAME, "nation_comp.dat")), COMP)); assert.ok(cc.includes("Northern Irish Group C")); assert.ok(!cc.includes("Confederations Cup"));
+  const wins = (n: string) => { const id = nc.readInt32LE(cups.indexOf(n) * COMP), l: string[] = []; for (let i = 0; i < h.length; i += 26) if (h.readInt32LE(i + 4) === id) l.push(nat[h.readInt32LE(i + 10) - D]); return l; };
+  assert.ok(wins("Confederations Cup").includes("Brazil")); assert.ok(wins("Asian Games Football Tournament").includes("Iran")); assert.ok(!wins("Asian Games Football Tournament").includes("Mexico"));
+  const n0 = x.b("club_comp_history.dat").length / 26; for (let i = 0; i < h.length; i += 26) assert.equal(h.readInt32LE(i), n0 + i / 26);
+  // index.dat counts the rows that are there, else the game stops at the leagues: Setup..cpp 1672
+  assert.equal(readIndex(x.b("index.dat")).entries.find(e => e.tid === 20)!.count, h.length / 26);
 });

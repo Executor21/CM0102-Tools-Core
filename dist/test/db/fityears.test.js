@@ -43,6 +43,7 @@ const fs = __importStar(require("fs"));
 const os = __importStar(require("os"));
 const path = __importStar(require("path"));
 const adapt_1 = require("../../src/db/adapt");
+const blank_1 = require("../../src/db/blank");
 const fityears_1 = require("../../src/db/fityears");
 const text_1 = require("../../src/db/text");
 const schema_1 = require("../../src/db/schema");
@@ -129,4 +130,21 @@ const nameList = (b, size) => Array.from({ length: b.length / size }, (_, i) => 
     strict_1.default.equal(h.readInt16LE(last + 8), 1970);
     strict_1.default.ok(h.readInt32LE(last + 14) >= 0);
     strict_1.default.notEqual(h.readInt32LE(last + 14), h.readInt32LE(last + 10));
+});
+(0, node_test_1.test)("Saturn v7: the Confederations Cup is one of national teams, not Northern Irish Group C; the Asian Games have winners of Asia", { skip: !sat || !GAME }, () => {
+    const v7 = fs.readdirSync(sat).find(n => /\(v7\)/.test(n)), x = out(path.join(sat, v7, "Data"), { winnersBy: -17 }), nc = x.b("nation_comp.dat"), cups = nameList(nc, schema_1.COMP_SIZE), cc = nameList(x.b("club_comp.dat"), schema_1.COMP_SIZE), D = x.b("club.dat").length / schema_1.CLUB_SIZE, nat = nameList(x.b("nation.dat"), 290), h = x.b("nation_comp_history.dat");
+    strict_1.default.deepEqual(cups, nameList(fs.readFileSync(path.join(GAME, "nation_comp.dat")), schema_1.COMP_SIZE));
+    strict_1.default.ok(cc.includes("Northern Irish Group C"));
+    strict_1.default.ok(!cc.includes("Confederations Cup"));
+    const wins = (n) => { const id = nc.readInt32LE(cups.indexOf(n) * schema_1.COMP_SIZE), l = []; for (let i = 0; i < h.length; i += 26)
+        if (h.readInt32LE(i + 4) === id)
+            l.push(nat[h.readInt32LE(i + 10) - D]); return l; };
+    strict_1.default.ok(wins("Confederations Cup").includes("Brazil"));
+    strict_1.default.ok(wins("Asian Games Football Tournament").includes("Iran"));
+    strict_1.default.ok(!wins("Asian Games Football Tournament").includes("Mexico"));
+    const n0 = x.b("club_comp_history.dat").length / 26;
+    for (let i = 0; i < h.length; i += 26)
+        strict_1.default.equal(h.readInt32LE(i), n0 + i / 26);
+    // index.dat counts the rows that are there, else the game stops at the leagues: Setup..cpp 1672
+    strict_1.default.equal((0, blank_1.readIndex)(x.b("index.dat")).entries.find(e => e.tid === 20).count, h.length / 26);
 });

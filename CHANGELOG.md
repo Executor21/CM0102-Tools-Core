@@ -1,5 +1,12 @@
 # Changelog — cm0102-core
 
+## 3.4.0
+Found by Tasos in a game of Saturn v7: the Confederations Cup was played by the clubs of a Belgian and Northern Irish group.
+- **`adaptApply`: a competition of national teams never takes a row of the club competitions.** The exes of Saturn v4 to v9 look for "Northern Irish Group C" where CM0102 looks for "Confederations Cup". Adapt believed the exe, gave that name to the club competition, and the game stopped at `fifa_confed..cpp 881` or showed clubs under Competitions, International. Now the row of the national competitions gets the name.
+- Saturn v5 to v9 use the CONCACAF Gold Cup as the Asian Games. The renamed row had the American winners of the Gold Cup; it gets the winners of the CM0102 database.
+- Rows of `nation_comp_history.dat` are numbered after those of the clubs again whenever they change (Saturn v7 had numbers twice), and `index.dat` has their new count.
+- Test: "Saturn v7: the Confederations Cup is one of national teams" in `test/db/fityears.test.ts`.
+
 ## 3.3.0
 Found by taking the 38 databases of the patches and of the older seasons to a new game.
 - **`adaptApply`, options `startYear` and `winnersBy`** (`db/fityears.ts`, new: `moveWinners`, `dropLaterWinners`). `winnersBy` moves the winners of competitions by so many years: the exe of the Saturn patches moves the dates while the game loads, so its winners are in real years next to people of 2001. `startYear` takes out winners, national winners and awards after the start. A competition whose winners fit the CM0102 database one year lower (1993 for 1993-94) ends one year earlier. A national competition or award that has only later rows keeps its oldest, because without any holder the game stops (`fifa_confed..cpp 881`).
