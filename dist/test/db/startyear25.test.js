@@ -48,6 +48,7 @@ const fixers_1 = require("../../src/db/fixers");
 const validate_1 = require("../../src/db/validate");
 const historyimport_1 = require("../../src/db/historyimport");
 const movedates_1 = require("../../src/db/movedates");
+const setup_1 = require("../../src/db/setup");
 const CLEAN = process.env.CM_CLEAN_DATA, skip = !CLEAN;
 const copy = () => { const d = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "c25-")), "Data"); fs.cpSync(CLEAN, d, { recursive: true }); return d; };
 const at = (year, f) => { const was = config_1.CONFIG.startYear; config_1.CONFIG.startYear = year; try {
@@ -81,4 +82,16 @@ finally {
     for (let i = 0; i + 26 <= was.length; i += 26)
         before.add(was.readInt32LE(i + 4));
     node_assert_1.default.deepEqual([...kept].sort((a, b) => a - b), [...before].sort((a, b) => a - b));
+});
+// 3.5: the game reads the years of player_setup.cfg up to nine years after its start.
+(0, node_test_1.default)("loans and future transfers of a game that starts in 2020 are not taken for skipped lines", { skip }, () => {
+    node_assert_1.default.deepEqual((0, setup_1.setupYears)(), [1980, 2010]);
+    node_assert_1.default.deepEqual(at(2020, setup_1.setupYears), [1980, 2029]);
+    node_assert_1.default.deepEqual((0, setup_1.setupYears)(), [1980, 2010]);
+    const d = copy(), f = path.join(d, "player_setup.cfg"), out = () => (0, setup_1.setupItems)(new database_1.Database(d), (0, setup_1.readSetup)(d)).items.filter(i => i.problems.some(p => /skips the line/.test(p.text) && /years? must be/.test(p.text))).length;
+    const was = out(), before = fs.readFileSync(f, "latin1");
+    fs.chmodSync(f, 0o666);
+    fs.writeFileSync(f, before.replace(/^(?!;)(.*)$/gm, l => l.replace(/\b(200[0-9]|2010)\b/g, y => String(+y + 19))), "latin1");
+    node_assert_1.default.ok(out() > was + 50, String(out()));
+    node_assert_1.default.equal(at(2020, out), was);
 });

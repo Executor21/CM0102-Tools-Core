@@ -30,6 +30,16 @@ export function seasonSites(year: any): any[];
 export function seasonsRight(buf: any): boolean;
 export function writeSeasons(buf: any, year: any, rec: any): void;
 export function writeOldYears(buf: any, year: any, rec: any): void;
+export const FIRST_WORLD_CUP: {
+    "2005": (string | number)[][];
+    "2009": (string | number)[][];
+    "2013": (string | number)[][];
+    "2017": (string | number)[][];
+    "2021": (string | number)[][];
+    "2025": (string | number)[][];
+};
+export function firstWorldCupRight(buf: any): any;
+export function writeFirstWorldCup(buf: any, year: any, rec: any): void;
 export const FIXTURES_FROM: 1754081;
 export const QUALIFIERS: number[];
 export function writeTitles(buf: any, year: any, w?: {
@@ -52,6 +62,7 @@ export function inspect(buf: any): {
     keepHistory?: undefined;
     longAgoRight?: undefined;
     seasonsRight?: undefined;
+    firstWorldCupRight?: undefined;
     titles?: undefined;
     size?: undefined;
 } | {
@@ -61,6 +72,7 @@ export function inspect(buf: any): {
     keepHistory: any;
     longAgoRight: boolean;
     seasonsRight: boolean;
+    firstWorldCupRight: any;
     titles: {
         short: string;
         long: string;

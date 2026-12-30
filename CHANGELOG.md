@@ -1,5 +1,13 @@
 # Changelog — cm0102-core
 
+## 3.5.0
+Found by taking the databases of Nick, Saturn and Tapani to their real seasons (2008 to 2026).
+- **`player_setup.cfg`: the last year that the game reads is nine years after its start** (`setupYears`), not always 2010. The exe of another start year has its own number at all seven places (0x7a3d62, 0x7a3fcf, 0x7a4222, 0x7a4842, 0x7a4cb2, 0x7a4f66, 0x7a4f9e); the first year stays 1980. Before, a database with the start year 2020 lost thousands of good loans and future transfers as "lines that the game skips".
+- **Start year 2005, 2009, 2013, 2017, 2021 and 2025: the first World Cup has its 32 real nations**, the real holder and the real host (`data/firstworldcup.json`, `tools/firstworldcup.py`). The game makes the running qualifiers up at the start and they do not fill the list: it stopped at `world_cup..cpp 1438`, had some nations twice and took the rest from the start of the alphabet. In 2026 there were 48 nations: the game has the 32 of the knockout stage, with Iran and South Korea for Cape Verde and Congo DR.
+- **`adaptApply`: the French League Cup finds its clubs at every start year.** At a start in 2001 it takes 16 clubs that stay in the National, at any other start 14 and two that came up. October 2026 has only one of these, and stopped at `fra_lge_cup..cpp 73` when it started in 2026. Before, this was looked at only for old seasons.
+- `edHistoryDelete`, only bad years: counts from the start year too (at 2001 nothing changes: before 1950 and after 2001).
+- Test: "loans and future transfers of a game that starts in 2020" in `test/db/startyear25.test.ts`.
+
 ## 3.4.0
 Found by Tasos in a game of Saturn v7: the Confederations Cup was played by the clubs of a Belgian and Northern Irish group.
 - **`adaptApply`: a competition of national teams never takes a row of the club competitions.** The exes of Saturn v4 to v9 look for "Northern Irish Group C" where CM0102 looks for "Confederations Cup". Adapt believed the exe, gave that name to the club competition, and the game stopped at `fifa_confed..cpp 881` or showed clubs under Competitions, International. Now the row of the national competitions gets the name.
