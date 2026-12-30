@@ -30,12 +30,13 @@ for y,(holder,host,l) in T.items():
   for i,h in zip(slots,have):
     if h not in W: P.append([i.address-B,'a1'+struct.pack('<I',next(rest)).hex()])
   assert next(rest,None) is None
-  c=bytearray(); a=0x92f25c
-  c+=bytes.fromhex('66817e40')+struct.pack('<H',y+1)+b'\x75\0'; j=len(c)
-  c+=bytes.fromhex('66c746362000')+bytes.fromhex('a1'+k(holder))+bytes.fromhex('8d0cc0c1e10403c8a1a823ae008d0c4851')
-  c+=b'\xe8'+struct.pack('<i',0x53b3d0-(a+len(c)+5)); c+=bytes.fromhex('83c4048b4e148901'); c+=b'\xe9'+struct.pack('<i',0x92f33a-(a+len(c)+5)); c[j-1]=len(c)-j
-  c+=bytes.fromhex('33eda15023ae00'); c+=b'\xeb'+bytes([0x92f2b9-(a+len(c)+2)]); assert len(c)<=0x92f2b1-a,len(c)
-  P.append([a-B,bytes(c).hex()])
+  # build_team_slots 0x92da40, its part for 2002 only (from 0x92dfc4): in the year of the first World Cup the count is 32 and slot 0 the real holder. So no team
+  # of a qualifying section comes in (add_qualified_team 0x92e740, its box "1110" off) and seed_teams 0x92f230 finds the list full
+  a=0x92dfd0; c=bytearray(bytes.fromhex('66c746362000')+bytes.fromhex('a1'+k(holder))+bytes.fromhex('8d0cc0c1e10403c8a1a823ae008d0c4851'))
+  c+=b'\xe8'+struct.pack('<i',0x53b3d0-(a+len(c)+5)); c+=bytes.fromhex('83c4048b4e148901'); c+=b'\xe9'+struct.pack('<i',0x92e72d-(a+len(c)+5))
+  P+=[[0x92dfc4-B,'66817e40'+struct.pack('<H',y+1).hex()],[a-B,bytes(c).hex()],[0x92e7a1-B,'9090909090']]
+  # the qualifiers of Europe, South America and Asia begin with the next campaign, as in 2001 (2004)
+  P+=[[o,struct.pack('<H',y+3).hex()] for o in (0x5182dc,0x52036e,0x511cb8)]
   for r in ROW.get(y,[]): P.append([r[0]-B,r[1]%k(host) if '%s' in r[1] else r[1]])
   out[y]=[[o,h] for o,h in P]
 rng={}

@@ -217,13 +217,13 @@ function writeSeasons(buf, year, rec) {
   const w = writer(buf, rec);
   for (const [o, y] of seasonSites(year)) w.u16(o, y);
 }
-// The first World Cup of a game that starts the summer before one (2005, 2009, 2013, 2017, 2021, 2025). No
-// qualifiers end before it, so its list has 2 or 3 nations: the game shows "world_cup..cpp 1438" at the draw (or
-// at once, in a game that begins after it) and fills the list with Afghanistan, Albania... The 2001 game has the
-// 32 nations of 2002 in its code; here the real 32 of that World Cup take their place, with the real holder and
-// host. [offset, bytes] for each year in data/firstworldcup.json. The way (count = 32) is the one of the Time
-// Machine for 1978. In 2026 there were 48 nations: the 32 of the knockout stage, but Iran and South Korea for
-// Cape Verde and Congo DR, because nine African nations do not go into eight groups.
+// The first World Cup of a game that starts the summer before one (2005, 2009, 2013, 2017, 2021, 2025). The game
+// makes the running qualifiers up at once and they do not fill its list: "world_cup..cpp 1438" at the draw (or at
+// once, in a game that begins after it), nations that are in it twice, and Afghanistan, Albania... for the rest.
+// The 2001 game has the 32 nations of 2002 in its code; here the real 32 of that World Cup take their place, with
+// the real holder and host, and the qualifiers begin with the next campaign, as in 2001. [offset, bytes] for each
+// year in data/firstworldcup.json. In 2026 there were 48 nations: the 32 of the knockout stage, but Iran and South
+// Korea for Cape Verde and Congo DR, because nine African nations do not go into eight groups.
 const FIRST_WORLD_CUP = require('../data/firstworldcup.json');
 function writeFirstWorldCup(buf, year, rec) { if (FIRST_WORLD_CUP[year]) writer(buf, rec).patch(FIRST_WORLD_CUP[year]); }
 function firstWorldCupRight(buf) { return (FIRST_WORLD_CUP[currentYear(buf)] || []).every(([o, h]) => hexBytes(h).every((v, i) => buf[o + i] === v)); }
