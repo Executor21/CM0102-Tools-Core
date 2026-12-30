@@ -2122,6 +2122,27 @@ function adaptApply(dir, outDir, choices, opts = {}) {
             report.push(`FRANCE: ${take.map(o => `"${(0, text_1.decodeText)(cl, o + 4, 51)}"`).join(" and ")} count as promoted to the National, because the French League Cup needs two clubs that came up`);
         }
     }
+    // The World Club Championship takes two clubs of CONCACAF, both from the last Champions Cup of the continent: the winner, then the runner-up.
+    // Without a runner-up (1970) it gets no club: comp_stats..cpp 1664 when the United States are played. The last club that lost a final takes the place.
+    if (opts.startYear) {
+        const cc5 = F["club_comp.dat"], ch5 = F["club_comp_history.dat"], cl5 = F["club.dat"], cup = Array.from({ length: Math.floor(cc5.length / COMP) }, (_, i) => i).find(i => low((0, text_1.decodeText)(cc5, i * COMP + 4, 51)) === "concacaf champions cup"), l = [];
+        for (let i = 0; i + 26 <= ch5.length; i += 26)
+            if (cup !== undefined && ch5.readInt32LE(i + 4) === cup)
+                l.push(i);
+        l.sort((x, y) => ch5.readInt16LE(y + 8) - ch5.readInt16LE(x + 8));
+        const win = l.length ? ch5.readInt32LE(l[0] + 10) : -1;
+        if (win >= 0 && ch5.readInt32LE(l[0] + 14) < 0)
+            for (const at of [14, 10]) {
+                const o = l.slice(1).find(i => { const c = ch5.readInt32LE(i + at); return c >= 0 && c !== win && (c + 1) * CLUB <= cl5.length && cl5.readInt32LE(c * CLUB + 83) >= 0; });
+                if (o === undefined)
+                    continue;
+                const c = ch5.readInt32LE(o + at);
+                ch5.writeInt32LE(c, l[0] + 14);
+                changed.add("club_comp_history.dat");
+                report.push(`HISTORY: the CONCACAF Champions Cup of ${ch5.readInt16LE(l[0] + 8)} had no runner-up, the game needs one: ${(0, text_1.decodeText)(cl5, c * CLUB + 4, 51)}`);
+                break;
+            }
+    }
     // the winners of the Confederations Cup before the first season: without one the game stops at a start before 2001 (fifa_confed..cpp 881)
     let natHist = 0;
     if (fill || opts.startYear) {

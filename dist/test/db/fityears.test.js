@@ -120,3 +120,13 @@ const nameList = (b, size) => Array.from({ length: b.length / size }, (_, i) => 
         strict_1.default.ok(h.readInt16LE(i + 8) < 2005);
     }
 });
+(0, node_test_1.test)("1970-71: the last CONCACAF Champions Cup has a runner-up for the World Club Championship", { skip: !DB || !GAME || !fs.existsSync(path.join(DB, "Old Patches", "CM 70-71")) }, () => {
+    const top = path.join(DB, "Old Patches", "CM 70-71"), x = out(path.join(top, "Data"), { startYear: 1970 }), cup = nameList(x.b("club_comp.dat"), schema_1.COMP_SIZE).indexOf("CONCACAF Champions Cup"), h = x.b("club_comp_history.dat");
+    let last = -1;
+    for (let i = 0; i < h.length; i += 26)
+        if (h.readInt32LE(i + 4) === cup && (last < 0 || h.readInt16LE(i + 8) > h.readInt16LE(last + 8)))
+            last = i;
+    strict_1.default.equal(h.readInt16LE(last + 8), 1970);
+    strict_1.default.ok(h.readInt32LE(last + 14) >= 0);
+    strict_1.default.notEqual(h.readInt32LE(last + 14), h.readInt32LE(last + 10));
+});

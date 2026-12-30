@@ -64,3 +64,9 @@ test("a database with a byte after its last winner: the new rows are in their pl
   const h = out(src, { winnersBy: -16 }).b("club_comp_history.dat"); assert.equal(h.length % 26, 0);
   for (let i = 0; i < h.length; i += 26) { assert.equal(h.readInt32LE(i), i / 26); assert.ok(h.readInt16LE(i + 8) < 2005); }
 });
+
+test("1970-71: the last CONCACAF Champions Cup has a runner-up for the World Club Championship", { skip: !DB || !GAME || !fs.existsSync(path.join(DB, "Old Patches", "CM 70-71")) }, () => {
+  const top = path.join(DB, "Old Patches", "CM 70-71"), x = out(path.join(top, "Data"), { startYear: 1970 }), cup = nameList(x.b("club_comp.dat"), COMP).indexOf("CONCACAF Champions Cup"), h = x.b("club_comp_history.dat"); let last = -1;
+  for (let i = 0; i < h.length; i += 26) if (h.readInt32LE(i + 4) === cup && (last < 0 || h.readInt16LE(i + 8) > h.readInt16LE(last + 8))) last = i;
+  assert.equal(h.readInt16LE(last + 8), 1970); assert.ok(h.readInt32LE(last + 14) >= 0); assert.notEqual(h.readInt32LE(last + 14), h.readInt32LE(last + 10));
+});

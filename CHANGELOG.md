@@ -10,6 +10,7 @@ Found by taking the 38 databases of the patches and of the older seasons to a ne
 - Some databases (Saturn v3, v4, v5, v8, v9, October 2024) have a byte or two after the last whole row of the winners. They are left out; before, all new winners came one byte too late and were nonsense.
 - With `startYear` before 1992 the Confederations Cup gets a holder (its first winner, as the year before the start), else the game stops at `fifa_confed..cpp 881` (CM 65-66, 70-71, 77-78, 84-85).
 - With `startYear` two clubs of the French National count as promoted when nobody came up: the French League Cup finds only 52 of its 54 clubs otherwise (`fra_lge_cup..cpp 73`, the same four databases).
+- With `startYear` the last CONCACAF Champions Cup gets a runner-up when it has none (1970): the World Club Championship takes both (`comp_stats..cpp 1664` in CM 70-71 with the United States).
 - `playOld` without an exe: the clubs of the Soviet Union stay in `euro.cfg` (header "*Soviet Union" becomes "*Russia").
 - `addYouth`: born 16 to 20 years before the start year of the game, not always 1981 to 1985.
 - Tests: `test/db/fityears.test.ts`. `test/db/adapt.test.ts` takes its folders from `CM_OLD_GAMES` and `CM_CLEAN_DATA`.
