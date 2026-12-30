@@ -121,6 +121,13 @@ export declare function similarity(a: Set<string>, b: Set<string>): number;
 /** dbExe: undefined = look for the exe of the database next to the folder, "" = do not read any, else the exe to read.
  *  playOld: West Germany and the Soviet Union of an old database play in the leagues of Germany and Russia */
 export declare function adaptPlan(dir: string, gameData?: string, dbExe?: string, playOld?: boolean): AdaptPlan;
+/** a club of the CM0102 database that this database does not have */
+export interface RealClub {
+    name: string;
+    put: (club: Buffer, row: number) => void;
+}
+/** gives the clubs of the CM0102 database one by one, never one that the database has under a like name: of the same league (or reserve league) first, then of the nation's others */
+export declare function realClubs(gameData: string, clubs: () => Buffer): (nation: string, league: string, state?: string) => RealClub | undefined;
 /** choices: item id -> true/false (rename / filler on or off); an item that is turned off becomes a new empty row (rename) or is left alone (filler) */
 export declare function adaptApply(dir: string, outDir: string, choices: Record<string, boolean>, opts?: {
     gameData?: string; /** the exe of the database whose names are read ("" = none, undefined = the one next to the folder) */
@@ -136,5 +143,6 @@ export declare function adaptApply(dir: string, outDir: string, choices: Record<
     keepNames?: boolean; /** old databases: West Germany and the Soviet Union play in the leagues of Germany and Russia. With an exe they keep their names (the exe looks for them), without one they are called Germany and Russia */
     playOld?: boolean; /** with an exe: nations of plan.places that take their place */
     places?: string[]; /** old databases: deal the clubs into the league places of the clean exe by nation (default on) */
-    reslot?: boolean;
+    reslot?: boolean; /** a database of CM 98/99, 99/00 or 00/01 for a clean exe with all its leagues: the leagues that the old game did not play are made, with the clubs of the database first and then with the names of the CM0102 clubs (they come empty) */
+    fillLeagues?: boolean;
 }): AdaptResult;

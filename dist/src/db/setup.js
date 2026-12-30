@@ -59,6 +59,7 @@ const binary_1 = require("./binary");
 const database_1 = require("./database");
 const text_1 = require("./text");
 const S = __importStar(require("./schema"));
+const config_1 = require("./config");
 exports.SETUP_FILE = "player_setup.cfg";
 /** a new game of the original starts on 14 July 2001 (create_game, game date {194, 2001}) */
 exports.GAME_START = { y: 2001, m: 7, d: 14 };
@@ -176,8 +177,10 @@ function clubIdExact(db, name, ix) {
 }
 const dmy = (d, m, y) => `${d.padStart(2, "0")}/${m.padStart(2, "0")}/${y}`;
 const dnum = (d, m, y) => y * 10000 + m * 100 + d;
-const START = dnum(exports.GAME_START.d, exports.GAME_START.m, exports.GAME_START.y);
+/** the start day in the year that the game of this database starts in */
+const startDay = () => dnum(exports.GAME_START.d, exports.GAME_START.m, config_1.CONFIG.startYear);
 function setupItems(db, f) {
+    const START = startDay(), day = `14/07/${config_1.CONFIG.startYear}`;
     const ix = personIndex(db), items = [], others = {};
     for (const e of f.entries) {
         const kind = e.type === "LOAN" ? "loan" : e.type === "FUTURE_TRANSFER" ? "future" : null;
@@ -202,7 +205,7 @@ function setupItems(db, f) {
                 if (b < a)
                     P("warn", "the loan ends before it starts");
                 else if (a > START || b < START)
-                    P("warn", "the game signs a loan only when it is running on the start day of a new game (14/07/2001) - this one is skipped");
+                    P("warn", `the game signs a loan only when it is running on the start day of a new game (${day}) - this one is skipped`);
             }
         }
         else {
@@ -216,7 +219,7 @@ function setupItems(db, f) {
                 if (num(2) < 1980 || num(2) > 2010)
                     P("warn", "the year must be 1980-2010 - the game skips the line");
                 if (dnum(num(0), num(1), num(2)) <= START)
-                    P("warn", "the date is not after the start of the game (14/07/2001)");
+                    P("warn", `the date is not after the start of the game (${day})`);
             }
         }
         // the person

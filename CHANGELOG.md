@@ -1,5 +1,16 @@
 # Changelog — cm0102-core
 
+## 3.2.0
+- **`adaptApply`, option `fillLeagues`:** CM 98/99, 99/00 and 00/01 for a clean exe with all its leagues. The leagues that the old game did not play (98/99: Finland, Greece, Poland, Turkey, Russia, Croatia, Ireland, Wales, Australia, South Korea) and the Brazilian state leagues are made, so the checks `division_size`, `zone_nations`, `bra_states` and `mls_clubs` pass. The clubs of the database come first, by strength; the free places get clubs of the CM0102 database (name, short name, reputation, no people). Leagues that the old game played stay as they are.
+- Competitions without winners get those that the CM0102 database has up to that year, when the clubs are here. Only the rest get one made row, as old databases did.
+- A short league takes the strongest clubs of the league below it before it gets empty clubs. Every league of the CM0102 database that is missing is added. Two Swedish second levels become one (16 clubs), one Croatian second level becomes the two groups that the exe plays (32 clubs).
+- Competitions whose winners stop years before the others (the Asian cups) get the later ones. The Confederations Cup and the Oceania Nations Cup are national competitions, and the first one has its real winners (without one a start before 2001 stops: `fifa_confed..cpp 881`).
+- A club that is only a name in the winners gets the nation of the competition that it won. Without a nation the game cannot give it players (`virtual_staff..cpp 195`).
+- Continents with too few nations get the ones that only the CM0102 database has.
+- San Jose Clash becomes San Jose Earthquakes when the database has no club of that name, in `player_setup.cfg` and `euro.cfg` too.
+- A nation that gets its continent back keeps its city and stadium. Their numbers came from the CM0102 database before and meant other places.
+- `setup.ts`: loans and future transfers are judged by the start year of the game, not always by 2001.
+
 ## 3.1.0
 - **`db/historyio.ts`, new:** `exportHistory` and `importHistoryRows` for the competition, award and career histories, one row of the file for each row of the table. "add" adds and changes, "replace" gives each competition, award or person of the file exactly its rows. Numbers of another database go by name, a file that was not changed writes nothing, and a last winner without a nation is refused. `historyFileKind` tells such a file from a list of real winners for `importHistory`.
 - **`db/worldio.ts`, new** (written for CM0102 Nexus): `exportWorld` and `importWorld` for referees, cities, stadiums, club and national competitions and nations, with every field. Referees of another database: a city that is not here stays empty, a row that cannot be used is left out and told.

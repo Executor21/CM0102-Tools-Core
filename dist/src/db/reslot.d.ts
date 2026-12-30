@@ -11,6 +11,11 @@ export interface ReslotCtx {
     }[]) => number;
     /** nations that keep the earlier steps of Adapt (Brazil: state leagues, USA: the twelve MLS clubs, Japan keeps its shared-league logic) */
     skip: Set<string>;
+    /** gives clubs of the CM0102 database for the places that stay free; without it they get a made name */
+    real?: (nation: string, league: string, state?: string) => {
+        name: string;
+        put: (club: Buffer, row: number) => void;
+    } | undefined;
     /** the database folder (stadium.dat and city.dat: where a club plays) */
     dir?: string;
 }

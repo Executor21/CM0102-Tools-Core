@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.NATION_REGION = void 0;
+exports.ZONES = exports.NATION_REGION = void 0;
 exports.zoneProblems = zoneProblems;
 exports.fixZones = fixZones;
 exports.irishProblems = irishProblems;
@@ -51,7 +51,7 @@ const zonedata_1 = require("./zonedata");
 const low = (s) => s.trim().toLowerCase();
 const CONT_SIZE = 198;
 exports.NATION_REGION = 117;
-const ZONES = [
+exports.ZONES = [
     { id: "africa", label: "Africa (World Cup qualifiers)", continent: "Africa", need: 50, code: "wc_african_cup..cpp 85" },
     { id: "asia", label: "Asia (World Cup qualifiers)", continent: "Asia", need: 44, code: "wc_asia_league..cpp 0x5e1 / 0x610" },
     { id: "oceania", label: "Oceania (World Cup qualifiers, without New Caledonia and Papua New Guinea)", continent: "Oceania", need: 10, exclude: ["new caledonia", "papua new guinea"], code: "wc_oceania_league..cpp 0x452 / 0x481" },
@@ -79,7 +79,7 @@ function zoneProblems(db, dir) {
     for (let i = 0; i + S.NATION_SIZE <= nb.length; i += S.NATION_SIZE) {
         const c = nb.readInt32LE(i + 113), nm = low(config_1.CONFIG.originalName("nation", (0, text_1.decodeText)(nb, i + 4, 51)));
         if (hasCont(c, cn.length)) {
-            if (!ZONES.some(z => z.continent === cn[c] && z.exclude?.includes(nm)))
+            if (!exports.ZONES.some(z => z.continent === cn[c] && z.exclude?.includes(nm)))
                 per.set(c, (per.get(c) ?? 0) + 1);
         }
         if (!hasCont(c, cn.length) || c === na) {
@@ -90,7 +90,7 @@ function zoneProblems(db, dir) {
                 r7++;
         }
     }
-    for (const z of ZONES) {
+    for (const z of exports.ZONES) {
         const ci = idx(z.continent);
         if (ci < 0)
             continue;
@@ -113,7 +113,7 @@ function fixZones(db, dir) {
     let activated = 0;
     const want = new Set();
     const problems = zoneProblems(db, dir);
-    for (const z of ZONES)
+    for (const z of exports.ZONES)
         if (problems.some(p => p.startsWith(z.label)))
             want.add(z.continent);
     if (problems.some(p => p.startsWith("North and Central America")))

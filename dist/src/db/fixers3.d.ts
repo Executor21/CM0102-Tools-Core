@@ -9,6 +9,14 @@ export interface Zone {
     exclude?: string[];
     code: string;
 }
+export declare const ZONES: {
+    id: string;
+    label: string;
+    continent: string;
+    need: number;
+    exclude?: string[];
+    code: string;
+}[];
 /** zones that have fewer nations than the qualifiers need, and the Concacaf region counts (6 Caribbean >= 25, 7 others >= 10) */
 export declare function zoneProblems(db: Database, dir: string): string[];
 /** gives nations that have no continent (kept as empty rows by old databases) the continent and the fields that go with it from the clean CM0102 database, for the zones that are short */
