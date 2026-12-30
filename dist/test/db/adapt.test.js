@@ -44,7 +44,7 @@ const os = __importStar(require("os"));
 const path = __importStar(require("path"));
 const adapt_1 = require("../../src/db/adapt");
 const SYN = path.join(path.resolve(__dirname, ".."), "testdata");
-const OLD = "/mnt/project-files/CM/00-01/Data"; // the original CM 00/01 database, if this machine has it
+const OLDG = process.env.CM_OLD_GAMES ?? "", OLD = path.join(OLDG, "00-01", "Data"); // the original games: CM_OLD_GAMES has 98-99, 99-00 and 00-01
 (0, node_test_1.test)("3.2.0: names that are the same thing under another spelling are alike, others are not", () => {
     const a = (x, y) => (0, adapt_1.similarity)((0, adapt_1.words)(x), (0, adapt_1.words)(y));
     strict_1.default.equal(a("Turkish Premier Division", "Turkish First Division"), 1);
@@ -76,7 +76,7 @@ const OLD = "/mnt/project-files/CM/00-01/Data"; // the original CM 00/01 databas
     // the original is untouched: planning it again gives the same result
     strict_1.default.equal((0, adapt_1.adaptPlan)(OLD).missing, 119);
 });
-const GAME = "/mnt/project-files/Full Games Installation Folder/Championship Manager 01-02/Data", OLD99 = "/mnt/project-files/CM/99-00/Data";
+const GAME = process.env.CM_CLEAN_DATA ?? "", OLD99 = path.join(OLDG, "99-00", "Data");
 (0, node_test_1.test)("3.2.0: CM 99/00: missing nations are added with a senior and an under-21 team, the under-21 ids move up", { skip: !fs.existsSync(OLD99) || !fs.existsSync(GAME) }, () => {
     const plan = (0, adapt_1.adaptPlan)(OLD99, GAME);
     strict_1.default.equal(plan.counts.cannot, 0);
@@ -129,18 +129,19 @@ const GAME = "/mnt/project-files/Full Games Installation Folder/Championship Man
     strict_1.default.equal(b[0x41d76d], a[0x41d76d]); // the 6th byte is a nop, the next instruction is untouched
     strict_1.default.ok(r.exe && r.exe.off >= 44);
     strict_1.default.ok(r.report.some(x => /leagues hidden on the league selection screen/.test(x)));
-    // Greece (nation id 76) must be among the hidden ids: a "cmp byte [ebp],0x4c" in the cave
-    const cave = b.subarray(0x5660e5, 0x5660e5 + 0x200);
-    let found = false;
+    // the hidden ids are the ids of the new database itself (Greece is 70 in CM 99/00, 76 in the CM0102 database): a "cmp byte [ebp],id" for each in the cave
+    const cave = b.subarray(0x5660e5, 0x5660e5 + 0x200), nb = fs.readFileSync(path.join(out, "Data", "nation.dat")), names = new Map(), hidden = [];
+    for (let i = 0; i < nb.length; i += 290)
+        names.set(nb.readInt32LE(i), nb.toString("latin1", i + 4, nb.indexOf(0, i + 4)));
     for (let i = 0; i + 4 < cave.length; i++)
-        if (cave[i] === 0x80 && cave[i + 1] === 0x7d && cave[i + 2] === 0 && cave[i + 3] === 0x4c)
-            found = true;
-    strict_1.default.ok(found);
+        if (cave[i] === 0x80 && cave[i + 1] === 0x7d && cave[i + 2] === 0)
+            hidden.push(names.get(cave[i + 3]) ?? "?");
+    strict_1.default.deepEqual(hidden.sort(), [...off].sort());
 });
 (0, node_test_1.test)("5.1: the names the database's own exe looks for are read; the clean exe and another engine change nothing", async () => {
     const { readExeNames } = await Promise.resolve().then(() => __importStar(require("../../src/db/exenames")));
-    const clean = "/mnt/project-files/Full Games Installation Folder/Championship Manager 01-02/cm0102.exe";
-    if (!fs.existsSync(clean))
+    const clean = GAME ? path.join(GAME, "..", "cm0102.exe") : "";
+    if (!clean || !fs.existsSync(clean))
         return;
     const c = readExeNames(clean);
     strict_1.default.equal(c.readable, true);

@@ -63,8 +63,8 @@ export interface YouthSpec {
     count: number;
 }
 /**
- * Adds young players through the normal import (checks, derived data), all in one plan: born 1981-1985 (under 21 in the game year
- * 2001), current ability 40-60, potential 70-100, a contract of three years, the names of their nation. club -1: no club.
+ * Adds young players through the normal import (checks, derived data), all in one plan: born 16 to 20 years before the start (1981-1985 for
+ * 2001, so under 21), current ability 40-60, potential 70-100, a contract of three years, the names of their nation. club -1: no club.
  * Returns the new ids.
  */
 export declare function addYouth(db: Database, specs: YouthSpec[], seed?: number): number[];

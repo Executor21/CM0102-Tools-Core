@@ -1,5 +1,20 @@
 # Changelog — cm0102-core
 
+## 3.3.0
+Found by taking the 38 databases of the patches and of the older seasons to a new game.
+- **`adaptApply`, options `startYear` and `winnersBy`** (`db/fityears.ts`, new: `moveWinners`, `dropLaterWinners`). `winnersBy` moves the winners of competitions by so many years: the exe of the Saturn patches moves the dates while the game loads, so its winners are in real years next to people of 2001. `startYear` takes out winners, national winners and awards after the start. A competition whose winners fit the CM0102 database one year lower (1993 for 1993-94) ends one year earlier. A national competition or award that has only later rows keeps its oldest, because without any holder the game stops (`fifa_confed..cpp 881`).
+- Made winners never go past `startYear`: one stray row of 2001 gave every competition of an old database made winners up to 2001.
+- "Netherlands" becomes Holland before a missing nation is added. The Saturn databases got a second, empty Holland, and the game stopped at `hol_prm..cpp 74`.
+- "NIFL Championship 1" is known as a new name of the Northern Irish League First Division (`nir_first..cpp 80`).
+- Old databases: clubs of the American league beyond the twelve MLS places go to the American A-League, and as many of its weakest clubs leave it, so CM 77-78 passes `mls_clubs`.
+- Some databases (Saturn v3, v4, v5, v8, v9, October 2024) have a byte or two after the last whole row of the winners. They are left out; before, all new winners came one byte too late and were nonsense.
+- With `startYear` before 1992 the Confederations Cup gets a holder (its first winner, as the year before the start), else the game stops at `fifa_confed..cpp 881` (CM 65-66, 70-71, 77-78, 84-85).
+- With `startYear` two clubs of the French National count as promoted when nobody came up: the French League Cup finds only 52 of its 54 clubs otherwise (`fra_lge_cup..cpp 73`, the same four databases).
+- With `startYear` the last CONCACAF Champions Cup gets a runner-up when it has none (1970): the World Club Championship takes both (`comp_stats..cpp 1664` in CM 70-71 with the United States).
+- `playOld` without an exe: the clubs of the Soviet Union stay in `euro.cfg` (header "*Soviet Union" becomes "*Russia").
+- `addYouth`: born 16 to 20 years before the start year of the game, not always 1981 to 1985.
+- Tests: `test/db/fityears.test.ts`. `test/db/adapt.test.ts` takes its folders from `CM_OLD_GAMES` and `CM_CLEAN_DATA`.
+
 ## 3.2.0
 - **`adaptApply`, option `fillLeagues`:** CM 98/99, 99/00 and 00/01 for a clean exe with all its leagues. The leagues that the old game did not play (98/99: Finland, Greece, Poland, Turkey, Russia, Croatia, Ireland, Wales, Australia, South Korea) and the Brazilian state leagues are made, so the checks `division_size`, `zone_nations`, `bra_states` and `mls_clubs` pass. The clubs of the database come first, by strength; the free places get clubs of the CM0102 database (name, short name, reputation, no people). Leagues that the old game played stay as they are.
 - Competitions without winners get those that the CM0102 database has up to that year, when the clubs are here. Only the rest get one made row, as old databases did.
