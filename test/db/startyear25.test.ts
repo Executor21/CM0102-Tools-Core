@@ -1,6 +1,6 @@
 // 2.5: the checks and the editor count from the start year of the database, and Import History takes its rows from memory too.
 import test from "node:test"; import assert from "node:assert"; import * as fs from "fs"; import * as os from "os"; import * as path from "path";
-import { CONFIG } from "../../src/db/config"; import { Database } from "../../src/db/database"; import { u21FirstYear } from "../../src/db/fixers"; import { edValidate } from "../../src/db/validate"; import { importHistoryData } from "../../src/db/historyimport"; import { moveDates } from "../../src/db/movedates";
+import { CONFIG } from "../../src/db/config"; import { Database } from "../../src/db/database"; import { u21FirstYear } from "../../src/db/fixers"; import { edValidate } from "../../src/db/validate"; import { importHistoryData } from "../../src/db/historyimport"; import { moveDates } from "../../src/db/movedates"; import { readSetup, setupItems, setupYears } from "../../src/db/setup";
 const CLEAN = process.env.CM_CLEAN_DATA, skip = !CLEAN;
 const copy = () => { const d = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "c25-")), "Data"); fs.cpSync(CLEAN!, d, { recursive: true }); return d; };
 const at = <T>(year: number, f: () => T): T => { const was = CONFIG.startYear; CONFIG.startYear = year; try { return f(); } finally { CONFIG.startYear = was; } };
@@ -19,4 +19,12 @@ test("rows from memory: the last holder before the start stays, a competition of
   assert.equal(db.clubNames[l.sort((a, b) => b[0] - a[0])[0][1]], "West Ham United");
   const kept = new Set<number>(), before = new Set<number>(), was = fs.readFileSync(path.join(CLEAN!, "nation_comp_history.dat")); for (let i = 0; i + 26 <= n.length; i += 26) kept.add(n.readInt32LE(i + 4)); for (let i = 0; i + 26 <= was.length; i += 26) before.add(was.readInt32LE(i + 4));
   assert.deepEqual([...kept].sort((a, b) => a - b), [...before].sort((a, b) => a - b));
+});
+// 3.5: the game reads the years of player_setup.cfg up to nine years after its start.
+test("loans and future transfers of a game that starts in 2020 are not taken for skipped lines", { skip }, () => {
+  assert.deepEqual(setupYears(), [1980, 2010]); assert.deepEqual(at(2020, setupYears), [1980, 2029]); assert.deepEqual(setupYears(), [1980, 2010]);
+  const d = copy(), f = path.join(d, "player_setup.cfg"), out = () => setupItems(new Database(d), readSetup(d)!).items.filter(i => i.problems.some(p => /skips the line/.test(p.text) && /years? must be/.test(p.text))).length;
+  const was = out(), before = fs.readFileSync(f, "latin1"); fs.chmodSync(f, 0o666);
+  fs.writeFileSync(f, before.replace(/^(?!;)(.*)$/gm, l => l.replace(/\b(200[0-9]|2010)\b/g, y => String(+y + 19))), "latin1");
+  assert.ok(out() > was + 50, String(out())); assert.equal(at(2020, out), was);
 });

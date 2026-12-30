@@ -56,6 +56,8 @@ export interface SetupItem {
         text: string;
     }[];
 }
+/** the years that the game reads in player_setup.cfg: from 1980 to nine years after its start (2010 in the original exe; every exe of another start year has its own number there, 0x7a4842 and six more places) */
+export declare const setupYears: () => [number, number];
 export declare function setupItems(db: Database, f: SetupFile): {
     items: SetupItem[];
     others: Record<string, number>;

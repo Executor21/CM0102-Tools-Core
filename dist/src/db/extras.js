@@ -76,6 +76,7 @@ const dates_1 = require("./dates");
 const tools_1 = require("./tools");
 const blank_1 = require("./blank");
 const S = __importStar(require("./schema"));
+const config_1 = require("./config");
 const editor_1 = require("./editor");
 const rows_1 = require("./rows");
 const noJournal = (dir) => { const j = (0, database_1.readJournal)(dir); if (j)
@@ -756,7 +757,7 @@ function edHistoryDelete(dir, people, onlyBadYears = false) {
     // an empty table is stored as one placeholder record: that is no line of anybody
     const raw = db.extra.get(editor_1.HIST_FILE) ?? readOpt(dir, editor_1.HIST_FILE);
     const h = raw && raw.equals((0, blank_1.templateFile)(editor_1.HIST_FILE)) ? [] : (0, editor_1.readHistory)(dir);
-    const keep = h.filter(r => !(who.has(r.staff) && (!onlyBadYears || r.year < 1950 || r.year >= 2002)));
+    const keep = h.filter(r => !(who.has(r.staff) && (!onlyBadYears || r.year < config_1.CONFIG.startYear - 51 || r.year > config_1.CONFIG.startYear)));
     const removed = h.length - keep.length;
     if (!removed)
         return { ok: true, removed: 0, backup: "" };
@@ -766,7 +767,7 @@ function edHistoryDelete(dir, people, onlyBadYears = false) {
     const backup = db.save() ?? "";
     const back = keep.length ? (0, editor_1.readHistory)(dir) : [];
     // an emptied table keeps one placeholder record (encodeHistory), so count only real lines
-    if ((keep.length ? back.length !== keep.length : back.length > 1) || back.some(r => who.has(r.staff) && (!onlyBadYears || r.year < 1950 || r.year >= 2002)))
+    if ((keep.length ? back.length !== keep.length : back.length > 1) || back.some(r => who.has(r.staff) && (!onlyBadYears || r.year < config_1.CONFIG.startYear - 51 || r.year > config_1.CONFIG.startYear)))
         throw new binary_1.CMError(`verification failed - restore the backup ${backup}!`);
     return { ok: true, removed, backup };
 }
