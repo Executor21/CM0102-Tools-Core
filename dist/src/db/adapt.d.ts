@@ -118,6 +118,8 @@ export declare function countedClubs(idx: {
 /** the words of a name, with the spellings that differ between the game's databases made equal */
 export declare function words(s: string): Set<string>;
 export declare function similarity(a: Set<string>, b: Set<string>): number;
+/** a club name without accents, punctuation and the little words that differ between games; "" if nothing is left or it is a reserve side */
+export declare function clubCore(s: string): string;
 /** dbExe: undefined = look for the exe of the database next to the folder, "" = do not read any, else the exe to read.
  *  playOld: West Germany and the Soviet Union of an old database play in the leagues of Germany and Russia */
 export declare function adaptPlan(dir: string, gameData?: string, dbExe?: string, playOld?: boolean): AdaptPlan;
@@ -144,5 +146,7 @@ export declare function adaptApply(dir: string, outDir: string, choices: Record<
     playOld?: boolean; /** with an exe: nations of plan.places that take their place */
     places?: string[]; /** old databases: deal the clubs into the league places of the clean exe by nation (default on) */
     reslot?: boolean; /** a database of CM 98/99, 99/00 or 00/01 for a clean exe with all its leagues: the leagues that the old game did not play are made, with the clubs of the database first and then with the names of the CM0102 clubs (they come empty) */
-    fillLeagues?: boolean;
+    fillLeagues?: boolean; /** the game starts in this year, before 2001: winners after it are taken out */
+    startYear?: number; /** the winners of the competitions move by so many years (an exe that moved the dates while the game loaded) */
+    winnersBy?: number;
 }): AdaptResult;

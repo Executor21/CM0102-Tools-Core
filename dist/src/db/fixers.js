@@ -214,8 +214,8 @@ function nationNames(db, nation) {
 }
 const POSITIONS = ["gk", "d", "d", "d", "d", "dm", "m", "m", "m", "am", "st", "st", "d", "m", "gk"];
 /**
- * Adds young players through the normal import (checks, derived data), all in one plan: born 1981-1985 (under 21 in the game year
- * 2001), current ability 40-60, potential 70-100, a contract of three years, the names of their nation. club -1: no club.
+ * Adds young players through the normal import (checks, derived data), all in one plan: born 16 to 20 years before the start (1981-1985 for
+ * 2001, so under 21), current ability 40-60, potential 70-100, a contract of three years, the names of their nation. club -1: no club.
  * Returns the new ids.
  */
 function addYouth(db, specs, seed = 1) {
@@ -230,7 +230,7 @@ function addYouth(db, specs, seed = 1) {
         const nm = names.get(spec.nation), r = rng(seed * 7919 + spec.nation * 31 + (spec.club + 2));
         for (let i = 0; i < spec.count; i++) {
             const pos = POSITIONS[(i + Math.floor(r() * 3)) % POSITIONS.length];
-            const year = 1981 + Math.floor(r() * 5), ca = 40 + Math.floor(r() * 21), pa = 70 + Math.floor(r() * 31);
+            const year = config_1.CONFIG.startYear - 20 + Math.floor(r() * 5), ca = 40 + Math.floor(r() * 21), pa = 70 + Math.floor(r() * 31);
             const row = {
                 first_name: pick(nm.first.length ? nm.first : fall.first, r()), second_name: pick(nm.second.length ? nm.second : fall.second, r()),
                 dob: (0, dates_1.iso)(year, 1 + Math.floor(r() * 12), 1 + Math.floor(r() * 28)), nation1: db.nations[spec.nation] ?? "", nation1_id: String(spec.nation), club: spec.club >= 0 ? db.clubName(spec.club) : "", club_id: String(spec.club),

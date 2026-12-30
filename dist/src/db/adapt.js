@@ -38,6 +38,7 @@ exports.findOldNations = findOldNations;
 exports.countedClubs = countedClubs;
 exports.words = words;
 exports.similarity = similarity;
+exports.clubCore = clubCore;
 exports.adaptPlan = adaptPlan;
 exports.realClubs = realClubs;
 exports.adaptApply = adaptApply;
@@ -57,6 +58,7 @@ const rules_1 = require("./rules");
 const fs = __importStar(require("fs"));
 const path = __importStar(require("path"));
 const binary_1 = require("./binary");
+const fityears_1 = require("./fityears");
 const text_1 = require("./text");
 const gamekeys_1 = require("./gamekeys");
 const codekeys_1 = require("./codekeys");
@@ -286,7 +288,9 @@ function adaptPlan(dir, gameData, dbExe, playOld = false) {
     const upd = { comp: new Map(), award: new Map() };
     for (const k of ["comp", "award"])
         for (const [o, n] of updatenames_1.UPDATE_NAMES[k])
-            upd[k].set(low(o), n);
+            upd[k].set(low(o), [n]);
+    // other new names of the same thing, tried after the first one (Saturn v1 has the name of 2013)
+    upd.comp.get(low("Northern Irish League First Division"))?.push("NIFL Championship 1");
     // Old databases (1965 to 1980) keep the CM0102 row order of competitions but few of its names; the databases that have most CM0102 names
     // (Saturn, 98/99 to 01/02, 1989 to 1998) are handled by names and strength alone, exactly as before
     const retro = (() => { try {
@@ -309,7 +313,7 @@ function adaptPlan(dir, gameData, dbExe, playOld = false) {
     // Brazilian state leagues of the old databases (Portuguese names): the exe looks for its English names and fills each from the clubs whose reserve division it is
     if (retro)
         for (const [o, n] of BRAZIL_STATE_ALIASES)
-            upd.comp.set(low(o), n);
+            upd.comp.set(low(o), [n]);
     const usedPre = { comp: new Set(), award: new Set() };
     const preRow = new Map();
     // the competitions of national teams (nation_comp.dat) are always in the order of the game, so a row that the database renamed (Saturn:
@@ -333,10 +337,10 @@ function adaptPlan(dir, gameData, dbExe, playOld = false) {
     for (const [kind, alts] of missingSlots) {
         if (kind !== "comp" && kind !== "award")
             continue;
-        const nw = alts.map(a => upd[kind].get(low(a))).find(Boolean);
-        if (!nw)
+        const nws = alts.map(a => upd[kind].get(low(a))).find(Boolean);
+        if (!nws)
             continue;
-        const rows0 = rowsOf(kind), row = rows0.findIndex((n, i) => low(n) === low(nw) && !usedPre[kind].has(i) && !KEY_SETS[kind]?.has(low(n)) && !CODE_SETS[kind]?.has(low(n)));
+        const rows0 = rowsOf(kind), row = nws.reduce((r, nw) => r >= 0 ? r : rows0.findIndex((n, i) => low(n) === low(nw) && !usedPre[kind].has(i) && !KEY_SETS[kind]?.has(low(n)) && !CODE_SETS[kind]?.has(low(n))), -1);
         if (row >= 0) {
             usedPre[kind].add(row);
             preRow.set(kind + ":" + low(alts[0]), row);
@@ -412,11 +416,6 @@ function adaptPlan(dir, gameData, dbExe, playOld = false) {
             it.reason = e.note + (e.clubs ? `, ${e.clubs} clubs` : "");
             continue;
         }
-        if (kind === "nation" && refNat.has(low(alts[0]))) {
-            it.action = "add";
-            it.reason = "a new nation with its two national teams (senior and under-21), made like a small nation of the same continent; its name, short name and nationality come from the CM0102 database";
-            continue;
-        }
         if (kind === "nation" && alts.some(a => low(a) === "holland")) {
             const r = nationName.findIndex(n => low(n) === "netherlands");
             if (r >= 0) {
@@ -426,6 +425,11 @@ function adaptPlan(dir, gameData, dbExe, playOld = false) {
                 it.reason = "CM0102Patcher's \"Update names\" calls Holland Netherlands: the same nation";
                 continue;
             }
+        }
+        if (kind === "nation" && refNat.has(low(alts[0]))) {
+            it.action = "add";
+            it.reason = "a new nation with its two national teams (senior and under-21), made like a small nation of the same continent; its name, short name and nationality come from the CM0102 database";
+            continue;
         }
         if (kind === "comp" && ncPre.has(kind + ":" + low(alts[0]))) {
             const row = ncPre.get(kind + ":" + low(alts[0])), nm = have.comp[row];
@@ -848,10 +852,41 @@ function adaptApply(dir, outDir, choices, opts = {}) {
         throw new binary_1.CMError(plan.blockers.join("; "));
     const F = {};
     const ixB = Buffer.from(rd(dir, "index.dat"));
-    for (const f of ["colour.dat", "club_comp.dat", "nation_comp.dat", "staff_comp.dat", "club.dat", "nat_club.dat", "club_comp_history.dat", "nation_comp_history.dat", "nation.dat"])
-        F[f] = Buffer.from(rd(dir, f));
+    for (const f of ["colour.dat", "club_comp.dat", "nation_comp.dat", "staff_comp.dat", "club.dat", "nat_club.dat", "club_comp_history.dat", "nation_comp_history.dat", "staff_comp_history.dat", "nation.dat"])
+        F[f] = Buffer.from(rd(dir, f, f === "staff_comp_history.dat"));
     const changed = new Set(["index.dat"]);
     const report = [];
+    // some databases have a byte or two after the last whole row (Saturn v3, v4, v5, v8, v9, October 2024): new rows would go after it, all in the wrong place
+    for (const [f, , size] of fityears_1.HISTORY_TIDS) {
+        const rest = F[f].length % size;
+        if (rest) {
+            F[f] = F[f].subarray(0, F[f].length - rest);
+            changed.add(f);
+            report.push(`FILE: ${rest} bytes after the last row of ${f} are left out`);
+        }
+    }
+    if (opts.winnersBy) {
+        const n = (0, fityears_1.moveWinners)(F, opts.winnersBy);
+        for (const [f] of fityears_1.HISTORY_TIDS.slice(0, 2))
+            changed.add(f);
+        report.push(`HISTORY: ${n} winners of competitions moved by ${opts.winnersBy} years, to the dates of the people`);
+    }
+    if (opts.startYear && opts.gameData) {
+        const g = Object.fromEntries(["club_comp.dat", "club.dat", "club_comp_history.dat"].map(f => [f, rd(opts.gameData, f)])), took = (0, fityears_1.dropLaterWinners)(F, opts.startYear, g);
+        let n = 0;
+        for (const e of readIndex(ixB)) {
+            const k = took.get(e.tid);
+            if (k) {
+                ixB.writeInt32LE(e.count - k, HDR + e.pos * ENT + 55);
+                n += k;
+            }
+        }
+        for (const [f, tid] of fityears_1.HISTORY_TIDS)
+            if (took.has(tid))
+                changed.add(f);
+        if (n)
+            report.push(`HISTORY: ${n} winners after the start of ${opts.startYear} are taken out`);
+    }
     /** the leagues of the clean exe are made even when the database has no clubs in them */
     const fill = !!opts.fillLeagues && !plan.retro && !!opts.gameData, deep = plan.retro || fill, played98 = new Set(plan.leagues.filter(l => l.playable).map(l => low(l.nation)));
     if (fill && played98.has("holland"))
@@ -1850,6 +1885,28 @@ function adaptApply(dir, outDir, choices, opts = {}) {
                     }
                     changed.add("club.dat");
                     report.push(`AMERICAN MAJOR LEAGUE: the exe's twelve MLS clubs are fixed by name; the clubs of the league (with players) took those names and the empty ones took theirs: ${pairs.join("; ")}`);
+                    // more than twelve clubs in the league of the time (18 in the NASL of 1977): the rest play in the league below. The weakest of that one, clubs without
+                    // people first, make room for them, so that it keeps its size
+                    if (pool.length) {
+                        const lower = [], people = (r) => { let n = 0; for (let k = 0; k < 50; k++)
+                            if (cl3.readInt32LE(r * CLUB + 215 + 4 * k) >= 0)
+                                n++; return n; };
+                        if (mA >= 0)
+                            for (let i = 0; i + CLUB <= cl3.length; i += CLUB)
+                                if (cl3.readInt32LE(i + 87) === mA)
+                                    lower.push(i / CLUB);
+                        const mD = rowOf(cc3, "american d3-pro league"), out = lower.sort((x, y) => Math.min(people(x), 1) - Math.min(people(y), 1) || cl3.readInt16LE(x * CLUB + 128) - cl3.readInt16LE(y * CLUB + 128) || x - y).slice(0, pool.length);
+                        for (const r of out) {
+                            cl3.writeInt32LE(mD, r * CLUB + 87);
+                            cl3.writeInt32LE(mD, r * CLUB + 91);
+                        }
+                        for (const r of pool) {
+                            cl3.writeInt32LE(mA, r * CLUB + 87);
+                            cl3.writeInt32LE(mA, r * CLUB + 91);
+                        }
+                        const names = (l) => l.map(r => (0, text_1.decodeText)(cl3, r * CLUB + 4, 51)).join(", ");
+                        report.push(`AMERICAN MAJOR LEAGUE: it has twelve places, so ${pool.length} clubs play in the American A-League (${names(pool)})${out.length ? `; ${out.length} clubs left that one to make room (${names(out)})` : ""}`);
+                    }
                 }
                 else {
                     const out = [], inn = [];
@@ -1929,6 +1986,8 @@ function adaptApply(dir, outDir, choices, opts = {}) {
             has.add(ch.readInt32LE(i + 4));
             maxYear = Math.max(maxYear, ch.readInt16LE(i + 8));
         }
+        if (opts.startYear)
+            maxYear = Math.min(maxYear, opts.startYear);
         if (maxYear > 1900 && maxYear < 2100) {
             const nClubs = cl.length / CLUB, byDiv = new Map(), byNat = new Map(), byCont = new Map();
             for (let i = 0; i < nClubs; i++) {
@@ -2047,9 +2106,25 @@ function adaptApply(dir, outDir, choices, opts = {}) {
             }
         }
     }
+    // The French League Cup takes 54 clubs at a start before 2001: 14 of the National that played there last season (16 in 2001), those that came up to it until there
+    // are 16, and the first two divisions with 18 and 20. The makers of the old databases have nobody who came up, so two are missing (fra_lge_cup..cpp 73)
+    if (opts.startYear) {
+        const cl = F["club.dat"], cn = names(F["club_comp.dat"], COMP, 4, 51).map(low), id = (n) => cn.indexOf(n), nat = id("french national"), cfa = id("french cfa"), all = [];
+        if (nat >= 0 && cfa >= 0)
+            for (let o = 0; o + CLUB <= cl.length; o += CLUB)
+                if (cl.readInt32LE(o + 87) === nat)
+                    all.push(o);
+        const up = all.filter(o => cl.readInt32LE(o + 91) === cfa).length, take = all.length >= 16 ? all.filter(o => cl.readInt32LE(o + 91) !== cfa).sort((x, y) => cl.readInt16LE(x + 128) - cl.readInt16LE(y + 128)).slice(0, Math.max(0, 2 - up)) : [];
+        for (const o of take)
+            cl.writeInt32LE(cfa, o + 91);
+        if (take.length) {
+            changed.add("club.dat");
+            report.push(`FRANCE: ${take.map(o => `"${(0, text_1.decodeText)(cl, o + 4, 51)}"`).join(" and ")} count as promoted to the National, because the French League Cup needs two clubs that came up`);
+        }
+    }
     // the winners of the Confederations Cup before the first season: without one the game stops at a start before 2001 (fifa_confed..cpp 881)
     let natHist = 0;
-    if (fill) {
+    if (fill || opts.startYear) {
         const nc = F["nation_comp.dat"], nh = F["nation_comp_history.dat"], ch = F["club_comp_history.dat"], N = F["nation.dat"].length / NATION, D = F["club.dat"].length / CLUB, nm = names(F["nation.dat"], NATION, 4, 51).map(low);
         let id = -1, max = 0;
         for (let i = 0; i + COMP <= nc.length; i += COMP)
@@ -2065,17 +2140,14 @@ function adaptApply(dir, outDir, choices, opts = {}) {
             if (nh.readInt32LE(i + 4) === id)
                 has = true;
         const team = (n) => { const i = nm.indexOf(n); return i < 0 || i >= N ? -1 : D + i; }, rows = [];
+        const cups = [[1992, "argentina", "saudi arabia", "united states", "saudi arabia"], [1995, "denmark", "argentina", "mexico", "saudi arabia"], [1997, "brazil", "australia", "czech republic", "saudi arabia"], [1999, "mexico", "brazil", "united states", "mexico"]], add = (y, t) => { const b = Buffer.alloc(26); b.writeInt32LE(ch.length / 26 + nh.length / 26 + rows.length, 0); b.writeInt32LE(id, 4); b.writeInt16LE(y, 8); t.forEach((x, k) => b.writeInt32LE(team(x), 10 + 4 * k)); rows.push(b); };
         if (id >= 0 && !has)
-            for (const [y, ...t] of [[1992, "argentina", "saudi arabia", "united states", "saudi arabia"], [1995, "denmark", "argentina", "mexico", "saudi arabia"], [1997, "brazil", "australia", "czech republic", "saudi arabia"], [1999, "mexico", "brazil", "united states", "mexico"]]) {
-                if (y >= max || team(t[0]) < 0)
-                    continue;
-                const b = Buffer.alloc(26);
-                b.writeInt32LE(ch.length / 26 + nh.length / 26 + rows.length, 0);
-                b.writeInt32LE(id, 4);
-                b.writeInt16LE(y, 8);
-                t.forEach((x, k) => b.writeInt32LE(team(x), 10 + 4 * k));
-                rows.push(b);
-            }
+            for (const [y, ...t] of cups)
+                if (y < max && team(t[0]) >= 0)
+                    add(y, t);
+        // before 1992 nobody had won it, and the game stops all the same: the first winner stands in it as last year's
+        if (id >= 0 && !has && !rows.length && opts.startYear && team("argentina") >= 0)
+            add(opts.startYear - 1, cups[0].slice(1));
         if (rows.length) {
             F["nation_comp_history.dat"] = Buffer.concat([nh, ...rows]);
             natHist = rows.length;
@@ -2330,7 +2402,7 @@ function adaptApply(dir, outDir, choices, opts = {}) {
     if ((keepList.some(r => r.done) && exeOut) || deep) {
         const cfgName = fs.readdirSync(dir).find(f => f.toLowerCase() === "euro.cfg");
         if (cfgName) {
-            const nb = F["nation.dat"], r = (0, eurocfg_1.filterEuroCfg)(fs.readFileSync(path.join(dir, cfgName)).toString("latin1"), (0, eurocfg_1.euroNations)(nb, F["club.dat"], i => (0, text_1.decodeText)(nb, i * NATION + 4, 51)));
+            const nb = F["nation.dat"], raw = played.reduce((t, x) => exeOut ? t : t.replace(new RegExp(`^\\*${x.old}[ \\t]*(?=\\r?$)`, "gmi"), `*${x.main}`), fs.readFileSync(path.join(dir, cfgName)).toString("latin1")), r = (0, eurocfg_1.filterEuroCfg)(raw, (0, eurocfg_1.euroNations)(nb, F["club.dat"], i => (0, text_1.decodeText)(nb, i * NATION + 4, 51)));
             for (const d of r.dropped)
                 report.push(`EURO.CFG: header "${d.header}" left out (${d.why})`);
             fs.writeFileSync(path.join(dataDir, "euro.cfg"), Buffer.from(r.text, "latin1"));
