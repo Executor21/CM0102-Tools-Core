@@ -1,5 +1,9 @@
 # Changelog — cm0102-core
 
+## 3.7.0
+- **Fix, start years 2005, 2009, 2013, 2017, 2021 and 2025: the guard knows the bytes of the first World Cup** (`exe/data/pristine.json`). Since 3.5.0 `setStartYear` also writes the nations of that World Cup, but the list of the original bytes did not have those places. Every program that asks the guard first (CM Start Year, the patch pages) took them for the code of somebody else and left the whole start year out.
+- Test: `test/db/guard37.test.ts` writes every start year on the original exe and on an exe of an older version and asks the guard.
+
 ## 3.6.0
 - **Import History, `told`**: how the original database counts the years of a competition, for those with too few rows to find it out (Hong Kong Junior Challenge Shield has two). A database whose years are all moved is noticed by its other competitions.
 - **Start years before 1970: the made-up last holder of the English FA Trophy and the Conference Cup is a club of the Conference**, not the best club of England (`fixHistoryWinners`, `adaptApply`). With Manchester United there the FA Cup had that club twice, and with an English club in the Club World Championship `eng_fa_cup.cpp` wrote one club past its 152 (season 1969-70).
