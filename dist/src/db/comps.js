@@ -164,7 +164,7 @@ function gameMoney(c, s) {
     return { money, shares };
 }
 const changed = (s) => !!(s.off || s.shape || s.formats?.some(f => f !== "game") || s.money || s.seeded !== undefined || s.lowerHome !== undefined);
-const germanSizes = (sized) => { const m = (0, sizes_1.changedSizes)(sized), of = (d, n) => m.get((0, binary_1.norm)(d)) ?? n; return of("German First Division", 18) + of("German Second Division", 18); };
+const germanSizes = (sized) => { const m = Array.isArray(sized) ? (0, sizes_1.sizesNow)(sized.map(p => ({ id: "league-size:" + p }))) : sized, of = (d, n) => m.get((0, binary_1.norm)(d)) ?? n; return of("German First Division", 18) + of("German Second Division", 18); };
 /** clubs of the lower divisions that the German Cup can take */
 function germanLower(w) {
     const nat = w.nation("German First Division"), low = w.id("A Lower Division");
@@ -179,7 +179,7 @@ function germanLower(w) {
 function cupStates(patches) { const m = new Map(); for (const p of patches)
     if (p.id.startsWith(CUP) && D.cups[p.id.slice(CUP.length)])
         m.set(p.id.slice(CUP.length), (p.data ?? {})); return m; }
-/** `sized`: the places whose League Sizes are changed */
+/** `sized`: the League Sizes that are changed */
 function cupChoices(dir, patches, sized) {
     const w = new Names(dir), on = cupStates(patches), teams = germanSizes(sized);
     return Object.entries(D.cups).map(([key, c]) => ({

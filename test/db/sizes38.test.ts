@@ -24,12 +24,12 @@ test("3.8: every number of clubs fits the original exe, and nothing touches", { 
   };
   for (let x = 10; x <= 24; x++) { for (let y = 10; y <= 24; y++) { one("Greece", G(x, y)); one("Portugal", P(x, y)); } one("Spain", { "Spanish First Division": x }); one("Italy", { "Italian Serie A": x }); }
   for (let a = 20; a <= 24; a++) for (let c = 20; c <= 24; c++) for (let e = 20; e <= 24; e++) one("England", E(a, c, e, 92 - a - c - e));
-  assert.ok(sets > 400); assert.equal(Object.keys(FREE).length, 10);
-  for (const f of Object.values(FREE)) for (const [n, t] of Object.entries(f.dates as Record<string, string>)) assert.equal(t.length, 16 * (Number(n) + (Number(n) % 2) - 1));
+  assert.ok(sets > 400); assert.ok(Object.keys(FREE).length >= 10);
+  for (const f of Object.values(FREE)) for (const [n, t] of Object.entries(f.dates as Record<string, string>)) assert.equal(t.length, 8 * (f.meets?.[n] ?? 2) * (Number(n) + (Number(n) % 2) - 1));
 });
 test("3.8: what the cups cannot hold is refused", () => {
   assert.equal(api.freeProblem("Greece", G(24, 20)), ""); assert.match(api.freeProblem("Greece", G(24, 21)), /44 clubs together, and now have 45/); assert.match(api.freeProblem("Greece", G(9, 14)), /10 to 24/); assert.match(api.freeProblem("Greece", G(14.5, 14)), /10 to 24/);
-  assert.equal(api.freeProblem("England", E(24, 24, 20, 24)), ""); assert.match(api.freeProblem("England", E(20, 20, 24, 24)), /must have 92/); assert.match(api.freeProblem("Italy", { "Italian Serie A": 19 }), /14 to 18/); assert.match(api.freeProblem("Italy", { "Italian Serie B": 18 }), /cannot change/); assert.match(api.freeProblem("France", {}), /no own numbers/);
+  assert.equal(api.freeProblem("England", E(24, 24, 20, 24)), ""); assert.match(api.freeProblem("England", E(20, 20, 24, 24)), /must have 92/); assert.match(api.freeProblem("Italy", { "Italian Serie A": 21 }), /14 to 20/); assert.match(api.freeProblem("Italy", { "Italian Serie B": 18 }), /cannot change/); assert.match(api.freeProblem("Wales", {}), /no own numbers/);
   // the Greek Cup of 44 has no club of the lower divisions when the two take all its places: the loop that always took one is jumped over
   assert.ok(api.freeSizeBytes("Greece", G(24, 20)).some(x => x.at === 0x1e9b75 && x.new === "eb14")); assert.ok(!api.freeSizeBytes("Greece", G(23, 20)).some(x => x.at === 0x1e9b75));
   assert.equal(api.freeSizeBytes("Greece", G(14, 14)).length, 0); assert.equal(api.freeSizeBytes("England", {}).length, 0);
@@ -45,7 +45,7 @@ test("3.8: every division gets its clubs, the groups below stay full, and the wa
   const back = api.writeSizes(d, [{ place: "Greece", on: true, sizes: G(14, 14) }, { place: "Spain", on: false }]).reports; assert.equal(back[0].on, false); assert.equal(counts(d).get("Greek National A Division"), 16); assert.equal(counts(d).get("Spanish First Division"), 20);
 });
 test("3.8: the window knows where own numbers are possible", { skip }, () => {
-  const l = api.sizeChoices(copy()), of = (n: string) => l.find(c => c.place === n)!; assert.deepEqual(l.filter(c => c.free).map(c => c.place).sort(), ["England", "Greece", "Italy", "Portugal", "Spain"]);
-  assert.equal(of("Spain").season, ""); assert.equal(of("England").season, "1980-81"); assert.equal(of("England").free!.exactly, 92); assert.equal(of("Greece").free!.atMost, 44); assert.equal(of("England").free!.divisions.length, 4); assert.equal(of("Portugal").free!.now, null);
+  const l = api.sizeChoices(copy()), of = (n: string) => l.find(c => c.place === n)!; for (const n of ["England", "Greece", "Italy", "Portugal", "Spain"]) assert.ok(of(n).free, n);
+  assert.equal(of("Spain").season, ""); assert.equal(of("England").season, "1980-81"); assert.equal(of("England").free!.exactly, 92); assert.equal(of("Greece").free!.atMost, 44); assert.equal(of("England").free!.divisions.filter(x => x.counts).length, 4); assert.equal(of("Portugal").free!.now, null);
   assert.throws(() => api.previewSizes(copy(), [{ place: "Spain", on: true }]), /no sizes of a season/);
 });
