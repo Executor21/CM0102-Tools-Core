@@ -67,10 +67,12 @@ export declare function placeOn(place: string, patches: CompPatch[]): number;
 /** the change of the exe for an option of a place, null = the game's own numbers */
 export declare function placePatch(place: string, option: number, nation?: string): CompPatch | null;
 export declare function cupStates(patches: CompPatch[]): Map<string, CupState>;
-/** `sized`: the places whose League Sizes are changed */
-export declare function cupChoices(dir: string, patches: CompPatch[], sized: string[]): CupChoice[];
+/** the places whose League Sizes are those of a season, or what sizesNow gives for the list of exe changes (own numbers of clubs too) */
+export type Sized = string[] | Map<string, number>;
+/** `sized`: the League Sizes that are changed */
+export declare function cupChoices(dir: string, patches: CompPatch[], sized: Sized): CupChoice[];
 /** The change of the exe for a cup, null = the cup of the game. Every value is checked: only what the game was seen to play comes out. */
 export declare function cupPatch(key: string, state: CupState, cupName?: string): CompPatch | null;
 /** The German Cup fills its list with clubs of the lower divisions first, up to a fixed number, then with all clubs of the two Bundesligas. The number has to leave exactly their places
  *  free: it follows the size of the Second Division and the size of the cup. null = as in the original exe. */
-export declare function germanCupFilling(states: Map<string, CupState>, sized: string[]): CompPatch | null;
+export declare function germanCupFilling(states: Map<string, CupState>, sized: Sized): CompPatch | null;

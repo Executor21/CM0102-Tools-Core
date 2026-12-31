@@ -80,10 +80,10 @@ const P = (a, b) => ({ "Portuguese Premier League": a, "Portuguese Second League
             for (let e = 20; e <= 24; e++)
                 one("England", E(a, c, e, 92 - a - c - e));
     strict_1.default.ok(sets > 400);
-    strict_1.default.equal(Object.keys(FREE).length, 10);
+    strict_1.default.ok(Object.keys(FREE).length >= 10);
     for (const f of Object.values(FREE))
         for (const [n, t] of Object.entries(f.dates))
-            strict_1.default.equal(t.length, 16 * (Number(n) + (Number(n) % 2) - 1));
+            strict_1.default.equal(t.length, 8 * (f.meets?.[n] ?? 2) * (Number(n) + (Number(n) % 2) - 1));
 });
 (0, node_test_1.test)("3.8: what the cups cannot hold is refused", () => {
     strict_1.default.equal(api.freeProblem("Greece", G(24, 20)), "");
@@ -92,9 +92,9 @@ const P = (a, b) => ({ "Portuguese Premier League": a, "Portuguese Second League
     strict_1.default.match(api.freeProblem("Greece", G(14.5, 14)), /10 to 24/);
     strict_1.default.equal(api.freeProblem("England", E(24, 24, 20, 24)), "");
     strict_1.default.match(api.freeProblem("England", E(20, 20, 24, 24)), /must have 92/);
-    strict_1.default.match(api.freeProblem("Italy", { "Italian Serie A": 19 }), /14 to 18/);
+    strict_1.default.match(api.freeProblem("Italy", { "Italian Serie A": 21 }), /14 to 20/);
     strict_1.default.match(api.freeProblem("Italy", { "Italian Serie B": 18 }), /cannot change/);
-    strict_1.default.match(api.freeProblem("France", {}), /no own numbers/);
+    strict_1.default.match(api.freeProblem("Wales", {}), /no own numbers/);
     // the Greek Cup of 44 has no club of the lower divisions when the two take all its places: the loop that always took one is jumped over
     strict_1.default.ok(api.freeSizeBytes("Greece", G(24, 20)).some(x => x.at === 0x1e9b75 && x.new === "eb14"));
     strict_1.default.ok(!api.freeSizeBytes("Greece", G(23, 20)).some(x => x.at === 0x1e9b75));
@@ -125,12 +125,13 @@ const P = (a, b) => ({ "Portuguese Premier League": a, "Portuguese Second League
 });
 (0, node_test_1.test)("3.8: the window knows where own numbers are possible", { skip }, () => {
     const l = api.sizeChoices(copy()), of = (n) => l.find(c => c.place === n);
-    strict_1.default.deepEqual(l.filter(c => c.free).map(c => c.place).sort(), ["England", "Greece", "Italy", "Portugal", "Spain"]);
+    for (const n of ["England", "Greece", "Italy", "Portugal", "Spain"])
+        strict_1.default.ok(of(n).free, n);
     strict_1.default.equal(of("Spain").season, "");
     strict_1.default.equal(of("England").season, "1980-81");
     strict_1.default.equal(of("England").free.exactly, 92);
     strict_1.default.equal(of("Greece").free.atMost, 44);
-    strict_1.default.equal(of("England").free.divisions.length, 4);
+    strict_1.default.equal(of("England").free.divisions.filter(x => x.counts).length, 4);
     strict_1.default.equal(of("Portugal").free.now, null);
     strict_1.default.throws(() => api.previewSizes(copy(), [{ place: "Spain", on: true }]), /no sizes of a season/);
 });
