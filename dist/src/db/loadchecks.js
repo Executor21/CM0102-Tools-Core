@@ -56,6 +56,9 @@ exports.leinsterProblems = leinsterProblems;
 exports.europeTooManyProblems = europeTooManyProblems;
 exports.bracketNameProblems = bracketNameProblems;
 exports.longCommonNameProblems = longCommonNameProblems;
+exports.questionNames = questionNames;
+exports.writeNames = writeNames;
+exports.fixQuestionNames = fixQuestionNames;
 exports.loadChecks = loadChecks;
 // 6.1 (2026-12-24): the "load checks" of the guide "What CM0102 Checks When It Loads A Database" (section 12), written once here so that the CM Database
 // Tool (Check) and the CM Database Builder (before every save) use the same functions. Everything was read from the Rust port of cm0102.exe (CM0102 Rust 2.0)
@@ -580,6 +583,40 @@ function longCommonNameProblems(db) {
     }
     return out;
 }
+/** people whose first or second name is the text "?" (written by the Time Machine of older versions for a name that nobody knows): the game shows "Davlakos, ?" */
+function questionNames(db) {
+    const out = [], b = db.sbuf, rows = (k) => new Set(db.nameList[k].flatMap((t, i) => (t === "?" ? [i] : []))), F = rows("first"), G = rows("second");
+    if (F.size || G.size)
+        for (let s = 0; s < db.nStaff; s++) {
+            const o = db.so(s);
+            if (F.has(b.readInt32LE(o + S.S_FIRST)) || G.has(b.readInt32LE(o + S.S_SECOND)))
+                out.push(s);
+        }
+    return out;
+}
+/** Writes the names of a person of whom only one name is known the way the databases of SI do ("Carlita": no first name, second name and common name the same).
+ * The game shows a common name alone; without one it writes "second, first". The common name gets no nation, so no new player is given it. */
+function writeNames(db, rec, at, x, nation) {
+    const real = (t) => (t.trim() === "?" ? "" : t), first = real(x.first), second = real(x.second), one = !first || !second, common = real(x.common) || (one ? second || first : "");
+    rec.writeInt32LE(first ? db.getName("first", first, nation) : -1, at + S.S_FIRST);
+    rec.writeInt32LE(second || common ? db.getName("second", second || common, second ? nation : -1) : -1, at + S.S_SECOND);
+    rec.writeInt32LE(common ? db.getName("common", common, real(x.common) ? nation : -1) : -1, at + S.S_COMMON);
+}
+/** the people of questionNames are shown with the name that is known; the "?" itself is given to no new player */
+function fixQuestionNames(db) {
+    const l = questionNames(db), b = db.sbuf;
+    for (const s of l) {
+        const o = db.so(s), t = (k, at) => { const i = b.readInt32LE(o + at); return i < 0 ? "" : db.nameText(k, i); };
+        writeNames(db, b, o, { first: t("first", S.S_FIRST), second: t("second", S.S_SECOND), common: t("common", S.S_COMMON) }, b.readInt32LE(o + S.S_NATION1));
+    }
+    for (const k of ["first", "second"])
+        for (let i = 0; i < db.nameList[k].length; i++)
+            if (db.nameList[k][i] === "?")
+                db.setNameNation(k, i, -1);
+    if (l.length)
+        db.dirty.add("staff.dat");
+    return l.length;
+}
 /** all the load checks of the guide, in the order of the guide's table */
 function loadChecks(db, dir, ctx = {}) {
     const cfg = fileOf(db, "euro.cfg"), own = !!ctx.ownExe, exe = ctx.exeNames ? ` (${ctx.exeNames})` : "";
@@ -607,6 +644,7 @@ function loadChecks(db, dir, ctx = {}) {
     out.push(L("euro_nations_max", "More European nations than the game has room for", europeTooManyProblems(db), null, "The table for the places in the European cups has 60 rows and the game does not count them. With more nations in Europe it writes over other data. Give the extra nations no continent.", own ? "warn" : "stop"));
     out.push(L("senior_short", "Nations whose senior side lacks players", seniorShortProblems(db), null, `The game makes up players for a national team that has too few, but not for a nation with more than ${fixers_1.NO_VIRTUAL_ABOVE} people. With fewer than ${fixers_1.FILL_TO} players the match shows "virtual_staff..cpp 195" and is played with whoever is there. Add players of that nation. This check is for the senior side; the under-21 side has its own.`, "warn"));
     out.push(L("nick_long", `Common names of ${NICK_MAX + 1} letters or more`, longCommonNameProblems(db), null, "\"Edit Nickname\" in the game copies the common name to a place that is too small for it. It damages the memory beside it and the game can close later. Nothing happens if you do not use Edit Nickname on these people. Make the common name shorter.", "warn"));
+    out.push(L("names_question", "People the game shows with a ? in their name", questionNames(db).map(s => db.fullName(s)), "Show only the name that is known", "Only one name of these people is known and a ? was written for the other, so the game shows \"Davlakos, ?\". The fix makes the known name their common name, as the original database does for players with one name, and the game shows \"Davlakos\". A game that has already started keeps its names: start a new one.", "warn"));
     out.push(L("name_brackets", "Names with [ or {", bracketNameProblems(db), null, "In the English game [ and { start a grammar mark. Inside a name they can put wrong letters on the screen, and may close the game. The clean CM0102 database has some too and is played for years, so this is only a hint: use ( ) instead.", "info"));
     return out;
 }

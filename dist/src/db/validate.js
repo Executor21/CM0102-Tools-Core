@@ -532,6 +532,9 @@ function edValidateFix(dir, ids, target = "auto") {
             }
         }
     }
+    if (want.has("names_question")) {
+        done.names_question = (0, loadchecks_1.fixQuestionNames)(db);
+    }
     if (want.has("name_runs")) {
         done.name_runs = db.repairNames();
     }

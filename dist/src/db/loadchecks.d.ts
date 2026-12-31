@@ -47,5 +47,16 @@ export declare function europeTooManyProblems(db: Database): string[];
 /** "[" and "{" start a grammar mark in the English game (0x66f981) */
 export declare function bracketNameProblems(db: Database): string[];
 export declare function longCommonNameProblems(db: Database): string[];
+/** people whose first or second name is the text "?" (written by the Time Machine of older versions for a name that nobody knows): the game shows "Davlakos, ?" */
+export declare function questionNames(db: Database): number[];
+/** Writes the names of a person of whom only one name is known the way the databases of SI do ("Carlita": no first name, second name and common name the same).
+ * The game shows a common name alone; without one it writes "second, first". The common name gets no nation, so no new player is given it. */
+export declare function writeNames(db: Database, rec: Buffer, at: number, x: {
+    first: string;
+    second: string;
+    common: string;
+}, nation: number): void;
+/** the people of questionNames are shown with the name that is known; the "?" itself is given to no new player */
+export declare function fixQuestionNames(db: Database): number;
 /** all the load checks of the guide, in the order of the guide's table */
 export declare function loadChecks(db: Database, dir: string, ctx?: LoadContext): LoadCheck[];
