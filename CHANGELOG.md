@@ -1,5 +1,10 @@
 # Changelog — cm0102-core
 
+## 3.6.0
+- **Import History, `told`**: how the original database counts the years of a competition, for those with too few rows to find it out (Hong Kong Junior Challenge Shield has two). A database whose years are all moved is noticed by its other competitions.
+- **Start years before 1970: the made-up last holder of the English FA Trophy and the Conference Cup is a club of the Conference**, not the best club of England (`fixHistoryWinners`, `adaptApply`). With Manchester United there the FA Cup had that club twice, and with an English club in the Club World Championship `eng_fa_cup.cpp` wrote one club past its 152 (season 1969-70).
+- Import History: an award without any winner takes the newest year of the file too. Before, that year was always kept for a last winner, and there was none.
+
 ## 3.5.0
 Found by taking the databases of Nick, Saturn and Tapani to their real seasons (2008 to 2026).
 - **`player_setup.cfg`: the last year that the game reads is nine years after its start** (`setupYears`), not always 2010. The exe of another start year has its own number at all seven places (0x7a3d62, 0x7a3fcf, 0x7a4222, 0x7a4842, 0x7a4cb2, 0x7a4f66, 0x7a4f9e); the first year stays 1980. Before, a database with the start year 2020 lost thousands of good loans and future transfers as "lines that the game skips".

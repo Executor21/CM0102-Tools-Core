@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.REF_MLS_CLUBS = exports.REF_BRAZIL_STATES = exports.REF_HISTORY_COMPS = void 0;
+exports.FIFTH_LEVEL = exports.NON_LEAGUE_CUP = exports.REF_MLS_CLUBS = exports.REF_BRAZIL_STATES = exports.REF_HISTORY_COMPS = void 0;
 // Generated 2026-12-23 from the clean CM0102 3.9.68 database (club_comp_history.dat, club.dat, club_comp.dat). Do not edit by hand.
 // Reference lists for the load checks of loadchecks.ts.
 /** names of the competitions that the clean database has history rows for (the game asks the history of such a competition for its last winner) */
@@ -9,3 +9,5 @@ exports.REF_HISTORY_COMPS = ["Belgian First Division", "Belgian Second Division"
 exports.REF_BRAZIL_STATES = [["Brazilian Gaúcho State Championship", 17], ["Brazilian Northeast State Championship", 16], ["Brazilian Pernambuco State Championship", 10], ["Brazilian Santa Catarina State Championship", 10], ["Brazilian Minas Gerais State Championship", 12], ["Brazilian Rio de Janeiro State Championship", 12], ["Brazilian Goiás State Championship", 14], ["Brazilian Bahia State Championship", 10], ["Brazilian Paraná State Championship", 12], ["Brazilian Central State Championship", 15], ["Brazilian São Paulo State Championship", 16], ["Brazilian North State Championship", 10]];
 /** the twelve MLS clubs the exe fixes by name (usa_mls..cpp 1819) */
 exports.REF_MLS_CLUBS = ["Chicago Fire", "Colorado Rapids", "Columbus Crew", "Washington DC United", "Dallas Burn", "Kansas City Wizards", "Los Angeles Galaxy", "NYNJ Metrostars", "Miami Fusion FC", "New England Revolution", "San Jose Earthquakes", "Tampa Bay Mutiny"];
+/** The cups of the clubs below the Football League: a made-up holder comes from the fifth level. With the best club of England as holder the FA Cup counts it twice, and eng_fa_cup.cpp writes past its 152 clubs when an English club is in the Club World Championship too. The FA Trophy began in 1970, so an older season has no winner of its own */
+exports.NON_LEAGUE_CUP = /^english (fa trophy|conference cup|alliance league cup)$/, exports.FIFTH_LEVEL = /^english (conference|alliance premier league)$/;

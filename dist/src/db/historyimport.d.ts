@@ -10,6 +10,7 @@ export interface HistoryArgs {
     /** leave out rows that the file marks as not confirmed by a second source */ onlyChecked?: boolean;
     /** default: both */ competitions?: boolean;
     awards?: boolean;
+    /** how the original database counts the years of a competition (stored = real + this), for those with too few rows to tell. A database whose years are all moved is noticed by the others */ told?: Record<string, number>;
 }
 export interface HistoryLine {
     name: string;
@@ -79,6 +80,8 @@ export declare function openAtStart(name: string, nation: string): boolean;
 export declare const fit: (s: string) => string;
 /** what Import History would do; nothing is written */
 export declare function previewHistory(dir: string, file: string, a?: HistoryArgs): Promise<HistoryPlan>;
+/** the same with rows that are not in a file */
+export declare function planHistoryData(dir: string, data: FileData, a?: HistoryArgs): HistoryPlan;
 /** writes it, as one change */
 export declare function importHistory(dir: string, file: string, a?: HistoryArgs): Promise<{
     notes: string[];

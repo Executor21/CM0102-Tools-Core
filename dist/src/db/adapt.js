@@ -74,6 +74,7 @@ const S = __importStar(require("./schema"));
 const dbn = __importStar(require("../exe/core/dbnames"));
 // @ts-ignore
 const NAMES_J = __importStar(require("../exe/data/names.json"));
+const loaddata_1 = require("./loaddata");
 const NAMES = NAMES_J.default ?? NAMES_J;
 /** exe competition (label of the on/off table) <- the names the exe looks for */
 const GLOBAL_KEYS = [["Confederation Cup", /confederations cup/], ["Inter American Cup", /inter-american/], ["OFC Nations Cup", /oceania nations cup/], ["Olympics", /olympic/], ["Intercontinental Cup", /intercontinental/], ["World Club Championship", /world club|club world/], ["Asian Cup", /^asian cup$/], ["African Nations Cup", /african (cup of )?nations/], ["European Champioship", /european (football )?championship$/]];
@@ -2080,6 +2081,10 @@ function adaptApply(dir, outDir, choices, opts = {}) {
                     continue;
                 }
                 let pool = top(byDiv.get(r));
+                if (loaddata_1.NON_LEAGUE_CUP.test(rn)) {
+                    const f = Array.from({ length: nComp }, (_, i) => i).find(i => loaddata_1.FIFTH_LEVEL.test(refName((0, text_1.decodeText)(cc2, i * COMP + 4, 51))));
+                    pool = top(f === undefined ? [] : byDiv.get(f));
+                }
                 if (pool.length < 3 && nat >= 0)
                     pool = top(byNat.get(nat));
                 if (pool.length < 3 && nat < 0 && cont >= 0)

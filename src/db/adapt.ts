@@ -31,6 +31,7 @@ import * as S from "./schema";
 import * as dbn from "../exe/core/dbnames";
 // @ts-ignore
 import * as NAMES_J from "../exe/data/names.json";
+import { FIFTH_LEVEL, NON_LEAGUE_CUP } from "./loaddata";
 const NAMES: any = (NAMES_J as any).default ?? NAMES_J;
 /** exe competition (label of the on/off table) <- the names the exe looks for */
 const GLOBAL_KEYS: [string, RegExp][] = [["Confederation Cup", /confederations cup/], ["Inter American Cup", /inter-american/], ["OFC Nations Cup", /oceania nations cup/], ["Olympics", /olympic/], ["Intercontinental Cup", /intercontinental/], ["World Club Championship", /world club|club world/], ["Asian Cup", /^asian cup$/], ["African Nations Cup", /african (cup of )?nations/], ["European Champioship", /european (football )?championship$/]];
@@ -1188,6 +1189,7 @@ export function adaptApply(dir: string, outDir: string, choices: Record<string, 
         for (const i of then.get(rn) ?? []) { const w = here(gh.readInt32LE(i + 10)); if (w < 0) continue; row(i, w); real2++; }
         if (real2) { known.push(`${nm} ${real2}`); continue; }
         let pool = top(byDiv.get(r));
+        if (NON_LEAGUE_CUP.test(rn)) { const f = Array.from({ length: nComp }, (_, i) => i).find(i => FIFTH_LEVEL.test(refName(decodeText(cc2, i * COMP + 4, 51)))); pool = top(f === undefined ? [] : byDiv.get(f)); }
         if (pool.length < 3 && nat >= 0) pool = top(byNat.get(nat));
         if (pool.length < 3 && nat < 0 && cont >= 0) pool = top(byCont.get(cont));
         if (!pool.length) continue;

@@ -95,3 +95,10 @@ finally {
     node_assert_1.default.ok(out() > was + 50, String(out()));
     node_assert_1.default.equal(at(2020, out), was);
 });
+// 3.6: a competition with two rows cannot say how it counts its years; `told` does, and a plan can be made from memory.
+(0, node_test_1.default)("told: how a competition with too few rows counts its years", { skip }, () => {
+    const d = copy(), row = (year, w) => ({ name: "Hong Kong Junior Challenge Shield", year, season: false, who: [w, "", ""], points: [0, 0, 0], host: "", check: 0 }), data = { comps: [row(1960, "Happy Valley Athletic")], awards: [], marked: false, faults: null, bad: [] };
+    const line = (told) => (0, historyimport_1.planHistoryData)(d, data, { told }).lines.find(l => l.name === "Hong Kong Junior Challenge Shield");
+    node_assert_1.default.equal(line({ "Hong Kong Junior Challenge Shield": 0 }).shift, 0);
+    node_assert_1.default.equal(line({ "Hong Kong Junior Challenge Shield": -1 }).shift, -1);
+});
