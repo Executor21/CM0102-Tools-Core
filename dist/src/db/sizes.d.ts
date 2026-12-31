@@ -1,4 +1,16 @@
 import type { SwapPatch } from "./swap";
+export interface SizeFree {
+    divisions: {
+        key: string;
+        name: string;
+        game: number;
+        min: number;
+        max: number;
+    }[]; /** together exactly / at most so many clubs, 0 = no rule */
+    exactly: number;
+    atMost: number; /** the numbers that wait for the exe, null = none */
+    now: Record<string, number> | null;
+}
 export interface SizeDivision {
     name: string;
     clubs: number; /** clubs that the game needs in the original exe / with the other size; null = no fixed number */
@@ -8,15 +20,17 @@ export interface SizeDivision {
 }
 export interface SizeChoice {
     place: string; /** the nation that plays in it now */
-    nation: string; /** the season of the other sizes */
+    nation: string; /** the season of the other sizes, "" = there are none */
     season: string;
     divisions: SizeDivision[]; /** the exe that waits has the other sizes */
     on: boolean; /** why it cannot be changed, "" = it can */
-    why: string;
+    why: string; /** null = no own numbers here */
+    free: SizeFree | null;
 }
 export interface SizeArgs {
     place: string; /** true = sizes of 1980-81, false = sizes of the original game */
-    on: boolean;
+    on: boolean; /** own numbers of clubs (with `on`): division, by the name the original exe looks for -> clubs; the others keep those of the game */
+    sizes?: Record<string, number>;
 }
 export interface SizeMove {
     club: string;
@@ -33,8 +47,12 @@ export interface SizeReport {
         after: number;
     }[];
     moves: SizeMove[];
-    patch: SwapPatch;
-    id: string;
+    patch: SwapPatch & {
+        sizes?: Record<string, number>;
+        data?: unknown;
+    };
+    id: string; /** the other kind of size change of this place, which has to go */
+    drop: string;
 }
 /** true for the exe changes that belong to league sizes */
 export declare const isSizePatch: (id: string) => boolean;
@@ -42,6 +60,11 @@ export declare const isSizePatch: (id: string) => boolean;
 export declare const sizedPlaces: (ids: string[]) => string[];
 /** how many clubs the league code needs in each changed division, by the name the original exe looks for (for CONFIG.divisionClubs) */
 export declare function changedSizes(places: string[]): Map<string, number>;
+export declare const isFreeSizePatch: (id: string) => boolean;
+/** "" = these numbers can be played, else what is wrong with them */
+export declare function freeProblem(place: string, sizes: Record<string, number>): string;
+/** the whole change of the exe for own numbers of clubs (file offsets of the original 3.9.68 exe); no bytes = the numbers are those of the game */
+export declare function freeSizeBytes(place: string, sizes: Record<string, number>): SwapPatch["bytes"];
 /** the nations whose league sizes can change */
 export declare function sizeChoices(dir: string): SizeChoice[];
 /** what would change; nothing is written */

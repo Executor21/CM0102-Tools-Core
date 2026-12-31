@@ -33,8 +33,10 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.sizedPlaces = exports.isSizePatch = void 0;
+exports.isFreeSizePatch = exports.sizedPlaces = exports.isSizePatch = void 0;
 exports.changedSizes = changedSizes;
+exports.freeProblem = freeProblem;
+exports.freeSizeBytes = freeSizeBytes;
 exports.sizeChoices = sizeChoices;
 exports.previewSizes = previewSizes;
 exports.writeSizes = writeSizes;
@@ -45,6 +47,8 @@ exports.writeSizes = writeSizes;
 // take all the clubs of a division. Where a division gets more rounds, its long list of date calls is replaced, in its own place, by a short loop that reads
 // the rounds from a table: no section is added and no empty space is used. Here the clubs are moved so that every division has exactly the clubs that the
 // league code asks for: the best clubs of a division go up and the weakest go down, no more than needed.
+//
+// Greece, England, Spain, Portugal and Italy also take own numbers of clubs (freesizes.json, `sizes` in SizeArgs), within what their cups can hold.
 //
 // Every size here was checked for the seasons 1950 to 2060 (no two rounds on one day, no write past a memory block) and played for several seasons in the
 // Game Test Harness. The tables, the loop and the dates are our own work. Credits: Cam F, bruebous and Saturn (champman0102 forum) showed that league sizes
@@ -57,9 +61,23 @@ const path = __importStar(require("path"));
 const text_1 = require("./text");
 const S = __importStar(require("./schema"));
 const DATA = __importStar(require("./sizesdata.json"));
+const FREE_DATA = __importStar(require("./freesizes.json"));
 const PLACES = (DATA.default ?? DATA);
 const CO = 107, CLUB = S.CLUB_SIZE, ID = "league-size:";
 const reserveSide = (s) => /(\s(b|ii|iii|2|3|c)|reserves?|\su-?\d\d|amateure?)$/i.test(s.trim());
+const FREE = (FREE_DATA.default ?? FREE_DATA), FREE_ID = "free-size:";
+const FREE_PLACES = {
+    England: { exactly: 92 }, Greece: { atMost: 44 }, Italy: {},
+    Spain: { tiers: [[["Spanish First Division", 20, 20]], [["Spanish Second Division", 22, 22]], [1, 2, 3, 4].map((n) => [`Spanish Second Division B${n}`, 20, 20])], lower: ["Spanish Lower Division"] },
+    Portugal: { tiers: [[["Portuguese Premier League", 18, 18]], [["Portuguese Second League", 18, 18]], ["North", "Central", "South"].map((n) => [`Portuguese Second Division B ${n}`, 20, 20])], lower: ["Portuguese Third Division"] },
+};
+const ALL = { ...PLACES };
+for (const [n, f] of Object.entries(FREE_PLACES))
+    if (f.tiers)
+        ALL[n] = { tiers: f.tiers, lower: f.lower, bytes: [] };
+const own = (p) => p.tiers.flat().map(([d]) => d).filter(d => FREE[d]);
+const hex = (v, n) => { const b = Buffer.alloc(4); b.writeUInt32LE(v); return b.toString("hex", 0, n); };
+const rounds = (n) => 2 * (n + (n % 2) - 1); // with an odd number one club rests in every round
 /** true for the exe changes that belong to league sizes */
 const isSizePatch = (id) => id.startsWith(ID);
 exports.isSizePatch = isSizePatch;
@@ -78,15 +96,84 @@ function changedSizes(places) {
 }
 function names(dir) { try {
     const j = JSON.parse(fs.readFileSync(path.join(dir, "builder_names.json"), "utf8"));
-    return { patches: (Array.isArray(j.patches) ? j.patches : []).map((p) => String(p?.id ?? "")) };
+    return (Array.isArray(j.patches) ? j.patches : []).map((p) => ({ id: String(p?.id ?? ""), data: p?.data }));
 }
 catch {
-    return { patches: [] };
+    return [];
 } }
+const isFreeSizePatch = (id) => id.startsWith(FREE_ID);
+exports.isFreeSizePatch = isFreeSizePatch;
+/** "" = these numbers can be played, else what is wrong with them */
+function freeProblem(place, sizes) {
+    const p = ALL[place], f = FREE_PLACES[place];
+    if (!p || !f)
+        return `${place} has no own numbers of clubs`;
+    const l = own(p);
+    let sum = 0;
+    for (const d of Object.keys(sizes))
+        if (!l.includes(d))
+            return `the number of clubs of ${d} cannot change`;
+    for (const d of l) {
+        const n = sizes[d] ?? FREE[d].clubs, { min, max } = FREE[d];
+        if (!Number.isInteger(n) || n < min || n > max)
+            return `${d} can have ${min} to ${max} clubs`;
+        sum += n;
+    }
+    if (f.exactly && sum !== f.exactly)
+        return `the divisions of ${place} must have ${f.exactly} clubs together, and now have ${sum}`;
+    if (f.atMost && sum > f.atMost)
+        return `the divisions of ${place} can have ${f.atMost} clubs together, and now have ${sum}`;
+    return "";
+}
+/** the two rows of one round for the loop: its number, day, month, year, weekday and how often it is asked for (midweek 2), then "no fixed days for the television" */
+const rowHex = (i, t) => { const w = parseInt(t.slice(6, 8), 16); return hex(i, 1) + t + (w === 5 || w === 6 ? "01" : "02") + hex(0x40 | i, 1) + "00ffffff00"; };
+/** the bytes of one division with n clubs */
+function divisionBytes(d, n) {
+    const f = FREE[d];
+    if (n === f.clubs)
+        return [];
+    const r = rounds(n), t = f.dates[n];
+    let rows = "";
+    for (let i = 0; i < t.length; i += 8)
+        rows += rowHex(i / 8, t.slice(i, i + 8));
+    const body = f.code + rows + "ff";
+    if (body.length > f.old.length || t.length !== r * 8)
+        throw new binary_1.CMError(`the rounds of ${d} do not fit`);
+    return [{ at: f.roundsMem, old: hex(f.rounds * 65, 4), new: hex(r * 65, 4) }, { at: f.roundsAt, old: hex(f.rounds, 2), new: hex(r, 2) }, { at: f.tableMem, old: hex(f.clubs * 59, 4), new: hex(n * 59, 4) }, { at: f.clubsAt, old: hex(f.clubs, 2), new: hex(n, 2) }, { at: f.at, old: f.old.slice(0, body.length), new: body }];
+}
+/** the whole change of the exe for own numbers of clubs (file offsets of the original 3.9.68 exe); no bytes = the numbers are those of the game */
+function freeSizeBytes(place, sizes) {
+    const why = freeProblem(place, sizes);
+    if (why)
+        throw new binary_1.CMError(why);
+    const l = own(ALL[place]), n = (d) => sizes[d] ?? FREE[d].clubs, out = l.flatMap(d => divisionBytes(d, n(d)));
+    if (!out.length)
+        return out;
+    const sum = l.reduce((a, d) => a + n(d), 0), put = (at, was, now, len) => { if (was !== now)
+        out.push({ at, old: hex(was, len), new: hex(now, len) }); };
+    if (place === "Greece") {
+        l.forEach((d, i) => put([0x4283c1, 0x4283cf][i], 14, n(d), 1));
+        for (const at of [0x1e9b61, 0x1e9b88])
+            put(at, 16, 44 - sum, 1);
+    } // clubs that stay at the start; clubs of the lower divisions in the Greek Cup of 44
+    if (place === "Portugal")
+        for (const at of [0x3ce2fa, 0x3ce3a8])
+            put(at, 768, (164 - sum) * 6, 4); // the cup of 164
+    if (place === "Italy") {
+        put(0x23fb1a, 5, 6, 1);
+        put(0x242a70, 0x6a, 0xc3, 1);
+    } // Italian Cup: the next club of Serie C1; the real fixtures of 2001-02 are for 18 clubs
+    return out;
+}
+function freePatch(place, nation, sizes, name) {
+    const l = own(ALL[place]), full = Object.fromEntries(l.map(d => [d, sizes[d] ?? FREE[d].clubs]));
+    return { id: FREE_ID + place, note: `${nation}: ${l.map(d => `${name(d)} ${full[d]}`).join(", ")} clubs`, bytes: freeSizeBytes(place, full), sizes: full, data: full };
+}
 class Work {
     constructor(dir) {
         this.comps = new Map();
         this.count = new Map();
+        this.free = new Map();
         const j = (0, database_1.readJournal)(dir);
         if (j)
             throw new binary_1.CMError(`an earlier write to this database was interrupted - restore the backup ${j.backup} first`);
@@ -104,7 +191,11 @@ class Work {
         }
         for (let c = 0; c < this.db.nDom; c++)
             this.count.set(this.div(c), (this.count.get(this.div(c)) ?? 0) + 1);
-        this.on = new Set((0, exports.sizedPlaces)(names(dir).patches));
+        const l = names(dir);
+        this.on = new Set((0, exports.sizedPlaces)(l.map(p => p.id)));
+        for (const p of l)
+            if ((0, exports.isFreeSizePatch)(p.id) && p.data && ALL[p.id.slice(FREE_ID.length)])
+                this.free.set(p.id.slice(FREE_ID.length), p.data);
     }
     div(c) { return this.db.cbuf.readInt32LE(c * CLUB + S.C_DIV); }
     nat(c) { return this.db.cbuf.readInt32LE(c * CLUB + S.C_NATION); }
@@ -118,15 +209,18 @@ class Work {
 /** the nations whose league sizes can change */
 function sizeChoices(dir) {
     const w = new Work(dir);
-    return Object.entries(PLACES).map(([place, p]) => {
+    return Object.entries(ALL).map(([place, p]) => {
         const n = w.holder(p), lost = p.tiers.flat().find(([d]) => w.id(d) < 0);
         const divisions = p.tiers.flat().filter(([, a]) => a !== null).map(([d, normal, size, game]) => ({ name: w.name(w.id(d)) || d, clubs: w.count.get(w.id(d)) ?? 0, normal, size, game: game ?? normal }));
-        return { place, nation: n < 0 ? place : w.db.nationName(n), season: p.season ?? "1980-81", divisions, on: w.on.has(place), why: n >= 0 ? "" : lost ? `the database does not have the competition "${lost[0]}"` : "its divisions belong to different nations" };
+        const f = FREE_PLACES[place], free = f ? { divisions: own(p).map(d => ({ key: d, name: w.name(w.id(d)) || d, game: FREE[d].clubs, min: FREE[d].min, max: FREE[d].max })), exactly: f.exactly ?? 0, atMost: f.atMost ?? 0, now: w.free.get(place) ?? null } : null;
+        return { place, nation: n < 0 ? place : w.db.nationName(n), season: PLACES[place] ? p.season ?? "1980-81" : "", divisions, free, on: w.on.has(place), why: n >= 0 ? "" : lost ? `the database does not have the competition "${lost[0]}"` : "its divisions belong to different nations" };
     });
 }
+/** clubs that a division has in the database: a Greek division of 14 clubs waits with the 16 of the original database when nothing changes */
+const wanted = (place, on, free, d, normal, size) => (!on ? normal : !free ? size : FREE[d] && freeSizeBytes(place, free).length ? free[d] ?? FREE[d].clubs : normal);
 /** moves the clubs of one place, in memory */
-function deal(w, place, on) {
-    const p = PLACES[place];
+function deal(w, { place, on, sizes: free }) {
+    const p = ALL[place];
     if (!p)
         throw new binary_1.CMError(`the league sizes of "${place}" cannot change`);
     const nat = w.holder(p);
@@ -137,7 +231,7 @@ function deal(w, place, on) {
     const best = (l) => l.filter(c => !side(c)).sort((a, b) => w.rep(b) - w.rep(a) || a - b), inDiv = (d) => all.filter(c => w.div(c) === d);
     const move = (c, to) => { const f = w.div(c); if (!from.has(c))
         from.set(c, f); w.count.set(f, at(f) - 1); w.count.set(to, at(to) + 1); w.db.cbuf.writeInt32LE(to, c * CLUB + S.C_DIV); };
-    const tiers = p.tiers.map(t => t.map(([d, normal, size]) => ({ id: w.id(d), want: on ? size : normal })));
+    const tiers = p.tiers.map(t => t.map(([d, normal, size]) => ({ id: w.id(d), want: wanted(place, on, free, d, normal, size) })));
     let lower = p.lower.map(d => w.id(d)).filter(d => d >= 0);
     if (!lower.length)
         lower = [w.id("A Lower Division")].filter(d => d >= 0);
@@ -172,7 +266,11 @@ function deal(w, place, on) {
     });
     const divisions = tiers.flat().map(d => ({ name: w.name(d.id), before: before.get(d.id) ?? 0, after: at(d.id) })), fixed = p.tiers.flat().filter(([, a, b]) => a !== b);
     const moves = [...from].filter(([c, f]) => w.div(c) !== f).map(([c, f]) => ({ club: w.db.clubNames[c], from: w.name(f), to: w.name(w.div(c)) }));
-    return { place, nation, on, divisions, moves, id: ID + place, patch: { id: ID + place, note: `${nation}: ${fixed.map(([d, , s]) => `${w.name(w.id(d))} ${s}`).join(", ")} clubs`, bytes: p.bytes } };
+    if (on && free) {
+        const patch = freePatch(place, nation, free, d => w.name(w.id(d)));
+        return { place, nation, on: patch.bytes.length > 0, divisions, moves, id: patch.id, patch, drop: ID + place };
+    }
+    return { place, nation, on, divisions, moves, id: ID + place, drop: FREE_ID + place, patch: { id: ID + place, note: `${nation}: ${fixed.map(([d, , s]) => `${w.name(w.id(d))} ${s}`).join(", ")} clubs`, bytes: p.bytes } };
 }
 function check(w, list) {
     if (!list.length)
@@ -182,17 +280,27 @@ function check(w, list) {
         if (seen.has(a.place))
             throw new binary_1.CMError(`${a.place} is there twice`);
         seen.add(a.place);
+        if (a.on && a.sizes) {
+            const why = freeProblem(a.place, a.sizes), now = w.free.get(a.place);
+            if (why)
+                throw new binary_1.CMError(why);
+            if (now && own(ALL[a.place]).every(d => (a.sizes[d] ?? FREE[d].clubs) === now[d]))
+                throw new binary_1.CMError(`${a.place} has these league sizes already`);
+            continue;
+        }
+        if (a.on && ALL[a.place] && !PLACES[a.place])
+            throw new binary_1.CMError(`${a.place} has no sizes of a season`);
         if (w.on.has(a.place) === a.on && a.on)
             throw new binary_1.CMError(`${a.place} has these league sizes already`);
     }
 }
 /** what would change; nothing is written */
-function previewSizes(dir, list) { const w = new Work(dir); check(w, list); return list.map(a => deal(w, a.place, a.on)); }
+function previewSizes(dir, list) { const w = new Work(dir); check(w, list); return list.map(a => deal(w, a)); }
 /** Moves the clubs, in one write. The caller puts the changes of the exe (`patch`) with the others, or takes them out when `on` is false. */
 function writeSizes(dir, list) {
     const w = new Work(dir);
     check(w, list);
-    const reports = list.map(a => deal(w, a.place, a.on));
+    const reports = list.map(a => deal(w, a));
     let backup = "";
     if (reports.some(r => r.moves.length)) {
         w.db.dirty.add("club.dat");
@@ -200,8 +308,8 @@ function writeSizes(dir, list) {
     }
     const c = new Work(dir);
     for (const a of list)
-        for (const [d, normal, size] of PLACES[a.place].tiers.flat()) {
-            const want = a.on ? size : normal, n = c.count.get(c.id(d)) ?? 0;
+        for (const [d, normal, size] of ALL[a.place].tiers.flat()) {
+            const want = wanted(a.place, a.on, a.sizes, d, normal, size), n = c.count.get(c.id(d)) ?? 0;
             if (want !== null && n !== want)
                 throw new binary_1.CMError(`verification failed (${c.name(c.id(d))} has ${n} clubs instead of ${want}) - restore the backup ${backup}!`);
         }
