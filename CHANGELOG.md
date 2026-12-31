@@ -2,7 +2,8 @@
 
 ## 3.7.0
 - **Fix, start years 2005, 2009, 2013, 2017, 2021 and 2025: the guard knows the bytes of the first World Cup** (`exe/data/pristine.json`). Since 3.5.0 `setStartYear` also writes the nations of that World Cup, but the list of the original bytes did not have those places. Every program that asks the guard first (CM Start Year, the patch pages) took them for the code of somebody else and left the whole start year out.
-- Test: `test/db/guard37.test.ts` writes every start year on the original exe and on an exe of an older version and asks the guard.
+- **People of whom only one name is known** (`writeNames`): the known name is also their common name, as in the databases of SI, so the game shows "Davlakos" and not "Davlakos, ?". New check `names_question` with a repair for databases that have the "?" already.
+- Tests: `test/db/names37.test.ts`; `test/db/guard37.test.ts` writes every start year on the original exe and on an exe of an older version and asks the guard.
 
 ## 3.6.0
 - **Import History, `told`**: how the original database counts the years of a competition, for those with too few rows to find it out (Hong Kong Junior Challenge Shield has two). A database whose years are all moved is noticed by its other competitions.
