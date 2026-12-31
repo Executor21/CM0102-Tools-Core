@@ -190,6 +190,11 @@ function fixHistoryWinners(db, which, /** year of the new rows (Import History: 
     for (const [c] of todo) {
         let pool = top(byDiv.get(c));
         const nat = ci.nat[c], cont = ci.cont[c];
+        if (loaddata_1.NON_LEAGUE_CUP.test(low(db.comps[c]))) {
+            const f = db.comps.findIndex(n => loaddata_1.FIFTH_LEVEL.test(low(n)));
+            if (f >= 0)
+                pool = top(byDiv.get(f));
+        }
         if (pool.length < 3 && nat >= 0)
             pool = top(byNat.get(nat));
         if (pool.length < 3 && nat < 0 && cont >= 0)

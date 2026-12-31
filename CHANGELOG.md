@@ -2,6 +2,7 @@
 
 ## 3.6.0
 - **Import History, `told`**: how the original database counts the years of a competition, for those with too few rows to find it out (Hong Kong Junior Challenge Shield has two). A database whose years are all moved is noticed by its other competitions.
+- **Start years before 1970: the made-up last holder of the English FA Trophy and the Conference Cup is a club of the Conference**, not the best club of England (`fixHistoryWinners`, `adaptApply`). With Manchester United there the FA Cup had that club twice, and with an English club in the Club World Championship `eng_fa_cup.cpp` wrote one club past its 152 (season 1969-70).
 - Import History: an award without any winner takes the newest year of the file too. Before, that year was always kept for a last winner, and there was none.
 
 ## 3.5.0
