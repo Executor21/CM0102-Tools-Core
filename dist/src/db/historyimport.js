@@ -38,6 +38,7 @@ exports.readSeason = readSeason;
 exports.readHistoryFile = readHistoryFile;
 exports.openAtStart = openAtStart;
 exports.previewHistory = previewHistory;
+exports.planHistoryData = planHistoryData;
 exports.importHistory = importHistory;
 exports.importHistoryData = importHistoryData;
 // Import History: winners, runners-up and thirds of competitions, and the winners of awards, from an Excel / CSV file into the three history files.
@@ -327,6 +328,21 @@ function build(dir, data, a) {
                     learnt.set(all, (learnt.get(all) ?? l[0][0]) === l[0][0] ? l[0][0] : -1);
                 }
             }
+            if (a.told) {
+                // the other competitions say how far the years of this database are from those of the original one
+                const told = new Map(Object.entries(a.told).map(([k, v]) => [(0, binary_1.norm)(k), v])), by = new Map();
+                for (const c of todo) {
+                    const s = shifts.get(c.id), t = told.get((0, binary_1.norm)(c.name));
+                    if (s !== null && s !== undefined && t !== undefined)
+                        by.set(s - t, (by.get(s - t) ?? 0) + 1);
+                }
+                const moved = [...by].sort((x, y) => y[1] - x[1])[0]?.[0] ?? 0;
+                for (const c of todo) {
+                    const t = told.get((0, binary_1.norm)(c.name));
+                    if (c.file && t !== undefined && shifts.get(c.id) === null)
+                        shifts.set(c.id, t + moved);
+                }
+            }
             const done = new Map();
             for (const c of todo) {
                 used.add((0, binary_1.norm)(c.name));
@@ -492,7 +508,7 @@ function build(dir, data, a) {
             used.add((0, binary_1.norm)(c.name));
             const s = shifts.get(c.id) ?? usual, last = newest(c.old);
             // awards of a season are given before a July start, those of a calendar year after it: only the first ones have the newest year of the database
-            const season = !!last && last.year === max, cap = a.start !== undefined ? a.start + s - (season ? 0 : 1) : Math.max(last?.year ?? 0, max - 2);
+            const season = !!last && last.year === max, cap = a.start !== undefined ? a.start + s - (season ? 0 : 1) : last ? Math.max(last.year, max - 2) : max; // an award without any row has no newest one that has to stay
             const keep = c.old.filter(r => r.year <= cap), say = (r) => (r ? `${r.year}: ${nameAt(r, 0) || "-"}` : ""), line = { name: c.name, kind: "award", shift: s, stored: `1980 = ${1980 + s}`, added: 0, filled: 0, corrected: 0, removed: c.old.length - keep.length, before: say(last), after: "", changed: false };
             if (c.file)
                 for (const x of c.file.values()) {
@@ -637,6 +653,8 @@ function build(dir, data, a) {
 }
 /** what Import History would do; nothing is written */
 async function previewHistory(dir, file, a = {}) { return build(dir, await readHistoryFile(file), a).plan; }
+/** the same with rows that are not in a file */
+function planHistoryData(dir, data, a = {}) { return build(dir, data, a).plan; }
 /** writes it, as one change */
 async function importHistory(dir, file, a = {}) { return importHistoryData(dir, await readHistoryFile(file), a); }
 /** the same with rows that are not in a file */
