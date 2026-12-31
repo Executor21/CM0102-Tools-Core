@@ -87,7 +87,7 @@ function divisionBytes(d: string, n: number): SwapPatch["bytes"] {
 export function freeSizeBytes(place: string, sizes: Record<string, number>): SwapPatch["bytes"] {
   const why = freeProblem(place, sizes); if (why) throw new CMError(why); const l = own(ALL[place]), n = (d: string) => sizes[d] ?? FREE[d].clubs, out = l.flatMap(d => divisionBytes(d, n(d))); if (!out.length) return out;
   const sum = l.reduce((a, d) => a + n(d), 0), put = (at: number, was: number, now: number, len: number) => { if (was !== now) out.push({ at, old: hex(was, len), new: hex(now, len) }); };
-  if (place === "Greece") { l.forEach((d, i) => put([0x4283c1, 0x4283cf][i], 14, n(d), 1)); for (const at of [0x1e9b61, 0x1e9b88]) put(at, 16, 44 - sum, 1); }   // clubs that stay at the start; clubs of the lower divisions in the Greek Cup of 44
+  if (place === "Greece") { l.forEach((d, i) => put([0x4283c1, 0x4283cf][i], 14, n(d), 1)); for (const at of [0x1e9b61, 0x1e9b88]) put(at, 16, 44 - sum, 1); if (sum === 44) out.push({ at: 0x1e9b75, old: "8b8f", new: "eb14" }); }   // clubs that stay at the start; clubs of the lower divisions in the Greek Cup of 44; its loop always took one of them, so with none it is jumped over
   if (place === "Portugal") for (const at of [0x3ce2fa, 0x3ce3a8]) put(at, 768, (164 - sum) * 6, 4);   // the cup of 164
   if (place === "Italy") { put(0x23fb1a, 5, 6, 1); put(0x242a70, 0x6a, 0xc3, 1); }   // Italian Cup: the next club of Serie C1; the real fixtures of 2001-02 are for 18 clubs
   return out;

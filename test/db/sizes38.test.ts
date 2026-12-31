@@ -30,6 +30,8 @@ test("3.8: every number of clubs fits the original exe, and nothing touches", { 
 test("3.8: what the cups cannot hold is refused", () => {
   assert.equal(api.freeProblem("Greece", G(24, 20)), ""); assert.match(api.freeProblem("Greece", G(24, 21)), /44 clubs together, and now have 45/); assert.match(api.freeProblem("Greece", G(9, 14)), /10 to 24/); assert.match(api.freeProblem("Greece", G(14.5, 14)), /10 to 24/);
   assert.equal(api.freeProblem("England", E(24, 24, 20, 24)), ""); assert.match(api.freeProblem("England", E(20, 20, 24, 24)), /must have 92/); assert.match(api.freeProblem("Italy", { "Italian Serie A": 19 }), /14 to 18/); assert.match(api.freeProblem("Italy", { "Italian Serie B": 18 }), /cannot change/); assert.match(api.freeProblem("France", {}), /no own numbers/);
+  // the Greek Cup of 44 has no club of the lower divisions when the two take all its places: the loop that always took one is jumped over
+  assert.ok(api.freeSizeBytes("Greece", G(24, 20)).some(x => x.at === 0x1e9b75 && x.new === "eb14")); assert.ok(!api.freeSizeBytes("Greece", G(23, 20)).some(x => x.at === 0x1e9b75));
   assert.equal(api.freeSizeBytes("Greece", G(14, 14)).length, 0); assert.equal(api.freeSizeBytes("England", {}).length, 0);
 });
 test("3.8: every division gets its clubs, the groups below stay full, and the way back", { skip }, () => {

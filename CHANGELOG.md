@@ -3,7 +3,7 @@
 ## 3.8.0
 - **League Sizes: own numbers of clubs** in Greece (10 to 24 in both divisions, 44 together), England (20 to 24 in four divisions, 92 together), Portugal (10 to 24 in the first two), Spain (10 to 22 in the first) and Italy (14 to 18 in Serie A). `SizeArgs.sizes` holds the numbers by the name that the original exe looks for, `SizeChoice.free` says what is possible, and the change of the exe has the id `free-size:<Place>`. `freeProblem` and `freeSizeBytes` are there for programs that only read an exe. A report says with `drop` which other size change of the place has to go: a season and own numbers write the same places.
 - `db/freesizes.json` (new): for each division the places in the exe, the loop that reads the rounds from a table, and the dates of the rounds for each number of clubs. Made and checked by `genfree.py` of our Game Test Harness for the start years 1950 to 2060: right number of rounds, no write past the memory block, three days or more between two rounds (two in England, where the original has two as well).
-- The cups follow: the clubs of the lower divisions in the Greek Cup and the Portuguese Cup, and the Italian Cup takes the next club of Serie C1 when Serie A is smaller.
+- The cups follow: the clubs of the lower divisions in the Greek Cup and the Portuguese Cup (with 44 clubs in the two Greek divisions its loop, which always took one lower club, is jumped over), and the Italian Cup takes the next club of Serie C1 when Serie A is smaller.
 - `sizeChoices` lists Spain and Portugal too; their `season` is empty, because only own numbers exist there. Programs that show only the sizes of a season must leave out places without one.
 - Tests: `test/db/sizes38.test.ts`.
 

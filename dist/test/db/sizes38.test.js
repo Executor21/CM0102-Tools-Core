@@ -95,6 +95,9 @@ const P = (a, b) => ({ "Portuguese Premier League": a, "Portuguese Second League
     strict_1.default.match(api.freeProblem("Italy", { "Italian Serie A": 19 }), /14 to 18/);
     strict_1.default.match(api.freeProblem("Italy", { "Italian Serie B": 18 }), /cannot change/);
     strict_1.default.match(api.freeProblem("France", {}), /no own numbers/);
+    // the Greek Cup of 44 has no club of the lower divisions when the two take all its places: the loop that always took one is jumped over
+    strict_1.default.ok(api.freeSizeBytes("Greece", G(24, 20)).some(x => x.at === 0x1e9b75 && x.new === "eb14"));
+    strict_1.default.ok(!api.freeSizeBytes("Greece", G(23, 20)).some(x => x.at === 0x1e9b75));
     strict_1.default.equal(api.freeSizeBytes("Greece", G(14, 14)).length, 0);
     strict_1.default.equal(api.freeSizeBytes("England", {}).length, 0);
 });

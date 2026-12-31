@@ -155,7 +155,9 @@ function freeSizeBytes(place, sizes) {
         l.forEach((d, i) => put([0x4283c1, 0x4283cf][i], 14, n(d), 1));
         for (const at of [0x1e9b61, 0x1e9b88])
             put(at, 16, 44 - sum, 1);
-    } // clubs that stay at the start; clubs of the lower divisions in the Greek Cup of 44
+        if (sum === 44)
+            out.push({ at: 0x1e9b75, old: "8b8f", new: "eb14" });
+    } // clubs that stay at the start; clubs of the lower divisions in the Greek Cup of 44; its loop always took one of them, so with none it is jumped over
     if (place === "Portugal")
         for (const at of [0x3ce2fa, 0x3ce3a8])
             put(at, 768, (164 - sum) * 6, 4); // the cup of 164
