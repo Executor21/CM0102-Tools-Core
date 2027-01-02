@@ -22,10 +22,7 @@ function owned(buf) {
 
   const year = sy.currentYear(buf);
   if (year !== sy.BASE_YEAR && year >= sy.MIN_YEAR && year <= sy.MAX_YEAR) {
-    const rec = new Map();
-    sy.writeYear(Uint8Array.from(buf), year, rec);
-    sy.writeOldYears(Uint8Array.from(buf), year, rec);
-    for (const [o, v] of rec) add(o, v);
+    for (const [o, v] of sy.yearBytes(buf, year)) add(o, v);
   }
   const t = sy.titles(buf);
   if (/^\d\d\/\d\d$/.test(t.short)) keep(sy.TITLE_SHORT, 6);

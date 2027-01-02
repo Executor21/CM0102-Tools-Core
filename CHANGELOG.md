@@ -1,5 +1,12 @@
 # Changelog — cm0102-core
 
+## 4.0.0
+- **Fix, start years from 2026 on: the next World Cups have a host.** The exe keeps a list of 57 editions of the tournaments (World Cups 1998 to 2026 and so on), and an edition moves on by 32 years only on a 1 January that is played. A game that started in 2026 made the World Cup of 2030 without a host, one place stayed empty and the game stopped in November 2029 (`world_cup..cpp 1110`, found by Lucas Pacheco in Competition Hub). The list begins at the start year now, for every tournament in it.
+- **The real hosts** of the World Cups 2006 to 2034 and the European Championships 2004 to 2032, in every game that starts after 2001. The game takes one or two hosts: 2026 United States and Mexico, 2030 Spain and Portugal, 2028 England and the Republic of Ireland; 2020 is in England, where its final was. A start in 2025 has the United States alone.
+- `exe/data/hosts.json` and `tools/hosts.py` (new): the code that reads the list, and the list of the original exe. The tool runs the original code beside ours: with the original list both give the same table.
+- `hostsRight`, `writeHosts`, `hostRows`, `yearBytes` in `startyear.js`; `inspect` has `hostsRight`, so a program can give an exe of an older version the new list.
+- Tests: `test/db/hosts40.test.ts`.
+
 ## 3.9.0
 - **League Sizes: own numbers of clubs in 12 more nations, 17 in all.** New: Germany (16 to 20 and 14 to 24), France (18 to 20 and 18 to 22), Holland (14 to 20 and 14 to 22), Belgium (14 to 20 twice), Turkey (14 to 20 and 16 to 20), Russia (14 to 20 and 16 to 24, 34 together or more), Croatia (12 to 18, groups of 14 to 18, 48 together or more), Scotland (First, Second and Third Division 8 to 14, 30 to 38 together), Northern Ireland (8 to 16 twice, 20 to 32 together), Sweden (10 to 18), Denmark (8 to 16, 12 to 18, 12 to 18), Japan (Second Division 12 to 22). Italy goes up to 20 clubs, the Spanish Second Division takes 18 to 22 and the English Conference 20 to 24.
 - **The numbers of every season from 1965-66 to 2000-01** (`db/seasonsizes.json`, `seasonSizes(place, year)`), for 15 nations. They are written like own numbers; `SizeChoice.free.seasons` lists them, and says why a season has none. `SizeArgs.season` is kept with the change of the exe. Scotland gets the leagues of its seasons whole, with the Premier Division of 10 clubs.

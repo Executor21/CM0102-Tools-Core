@@ -139,6 +139,15 @@ function removeDateShift(buf) {
 const ORIGINAL_BYTES = new Map();
 for (const [o, h] of ORIGINAL.ranges) hexBytes(h).forEach((v, i) => ORIGINAL_BYTES.set(o + i, v));
 
+// every byte that the change to `year` writes: offset -> value. An exe of Core 3.9 or older, or of CM0102Patcher, has no list of the hosts, only a few bytes in its place
+function yearBytes(buf, year) {
+  const rec = new Map(), b = Uint8Array.from(buf);
+  writeYear(b, year, rec);
+  if (hostsRight(buf)) writeOldYears(b, year, rec);
+  else { writeLongAgo(b, year, rec); writeSeasons(b, year, rec); if (FIRST_WORLD_CUP[year]) writer(b, rec).patch(FIRST_WORLD_CUP[year]); }
+  return rec;
+}
+
 // Undoes the start-year change that the file has now (the year at the first site): every byte that
 // a change to that year writes, and that still holds what it wrote, gets the original 3.9.68 byte
 // back (data/original.json, from the untouched exe). Bytes that another patch changed since are left
@@ -148,9 +157,7 @@ function undoYear(buf) {
   const year = currentYear(buf);
   let undone = 0;
   if (year !== BASE_YEAR && year >= MIN_YEAR && year <= MAX_YEAR) {
-    const rec = new Map();
-    writeYear(Uint8Array.from(buf), year, rec);
-    writeOldYears(Uint8Array.from(buf), year, rec);
+    const rec = yearBytes(buf, year);
     for (const [o, v] of rec) {
       if (buf[o] === v && ORIGINAL_BYTES.has(o) && buf[o] !== ORIGINAL_BYTES.get(o)) { buf[o] = ORIGINAL_BYTES.get(o); undone++; }
     }
@@ -225,10 +232,48 @@ function writeSeasons(buf, year, rec) {
 // year in data/firstworldcup.json. In 2026 there were 48 nations: the 32 of the knockout stage, but Iran and South
 // Korea for Cape Verde and Congo DR, because nine African nations do not go into eight groups.
 const FIRST_WORLD_CUP = require('../data/firstworldcup.json');
-function writeFirstWorldCup(buf, year, rec) { if (FIRST_WORLD_CUP[year]) writer(buf, rec).patch(FIRST_WORLD_CUP[year]); }
-function firstWorldCupRight(buf) { return (FIRST_WORLD_CUP[currentYear(buf)] || []).every(([o, h]) => hexBytes(h).every((v, i) => buf[o + i] === v)); }
+// (its host has been in the list of the hosts since Core 4.0, so those bytes are only for taking an older change back)
+const inHosts = o => o >= HOSTS.at && o < HOSTS.at + HOSTS.room;
+function writeFirstWorldCup(buf, year, rec) { if (FIRST_WORLD_CUP[year]) writer(buf, rec).patch(FIRST_WORLD_CUP[year].filter(([o]) => !inHosts(o))); }
+function firstWorldCupRight(buf) { return (FIRST_WORLD_CUP[currentYear(buf)] || []).filter(([o]) => !inHosts(o)).every(([o, h]) => hexBytes(h).every((v, i) => buf[o + i] === v)); }
+// The hosts of the tournaments in a game that starts after 2001. The exe has a list of 57 editions (World Cups 1998 to 2026, European
+// Championships 2000 to 2028...) with hosts that were a guess in 2001. Each 1 January an edition that is over moves on by 32 years, but the
+// new game comes before the first one: a start in 2026 makes the World Cup of 2030 with no host for it, one place stays empty and the game
+// stops in November 2029 (world_cup..cpp 1110). So the list begins at the start year here, and World Cups and European Championships have
+// their real hosts. The code that reads the list is ours (tools/hosts.py); with the list of the original it gives the same table.
+const HOSTS = require('../data/hosts.json');
+const WORLD_CUP = 0xf79c, EURO = 0xf7a4, FIXED = 253, OPEN = 254;
+const NATION_AT = { Germany: 0xf314, 'South Africa': 0xf480, Brazil: 0xf260, Russia: 0xf448, Qatar: 0xf43c, 'United States': 0xf4f8, Mexico: 0xf3d0, Spain: 0xf488, Portugal: 0xf434, 'Saudi Arabia': 0xf458,
+  Austria: 0xf228, Switzerland: 0xf4ac, Poland: 0xf430, Ukraine: 0xf4f0, France: 0xf300, England: 0xf2e4, 'Republic of Ireland': 0xf2dc, Italy: 0xf360, Turkey: 0xf4dc };
+// The game takes one or two hosts. 2026 was also in Canada, 2030 is also in Morocco, 2028 also in Scotland and Wales; 2020 was in eleven countries with the final in England.
+const REAL_HOSTS = {
+  [WORLD_CUP]: { 2006: ['Germany'], 2010: ['South Africa'], 2014: ['Brazil'], 2018: ['Russia'], 2022: ['Qatar'], 2026: ['United States', 'Mexico'], 2030: ['Spain', 'Portugal'], 2034: ['Saudi Arabia'] },
+  [EURO]: { 2004: ['Portugal'], 2008: ['Austria', 'Switzerland'], 2012: ['Poland', 'Ukraine'], 2016: ['France'], 2020: ['England'], 2024: ['Germany'], 2028: ['England', 'Republic of Ireland'], 2032: ['Italy', 'Turkey'] },
+};
+// the list for a start year: [competition, year, the three candidates with two nations each, which one (or 253 fixed, 254 open), day, years until it is used again]
+function hostRows(year) {
+  return HOSTS.rows.map(([comp, first, bids, chosen, day, every]) => {
+    let y = first, pick = chosen;
+    while (y && y < year) { y += every; if (pick !== FIXED) pick = OPEN; }
+    let real = REAL_HOSTS[comp] && REAL_HOSTS[comp][y];
+    if (real) {
+      if (year === 2025 && y === 2026) real = real.slice(0, 1);   // its 32 nations are written in the code, Mexico is one of them (firstworldcup.json)
+      return [comp, y, [NATION_AT[real[0]], real[1] ? NATION_AT[real[1]] : 0, 0, 0, 0, 0], FIXED, day, every];
+    }
+    if (pick === OPEN && y - 5 <= year) pick = 0;                 // the day of the choice is over, and nobody would choose any more
+    return [comp, y, bids, pick, day, every];
+  });
+}
+function hostBytes(year) {
+  const out = Array.from(hexBytes(HOSTS.code)), u = v => out.push(v & 0xff, v >> 8);
+  for (const [comp, y, bids, pick, day, every] of hostRows(year)) { u(comp); u(y); bids.forEach(u); out.push(pick); u(day); out.push(every); }
+  if (out.length > HOSTS.room) throw new Error('The list of the hosts does not fit.');
+  return out;
+}
+function writeHosts(buf, year, rec) { if (year > BASE_YEAR) writer(buf, rec).put(HOSTS.at, hostBytes(year)); }
+function hostsRight(buf) { const year = currentYear(buf); return year <= BASE_YEAR || year > MAX_YEAR || hostBytes(year).every((v, i) => buf[HOSTS.at + i] === v); }
 // Everything that this tool adds to CM0102Patcher's year change.
-function writeOldYears(buf, year, rec) { writeLongAgo(buf, year, rec); writeSeasons(buf, year, rec); writeFirstWorldCup(buf, year, rec); }
+function writeOldYears(buf, year, rec) { writeLongAgo(buf, year, rec); writeSeasons(buf, year, rec); writeFirstWorldCup(buf, year, rec); writeHosts(buf, year, rec); }
 
 function writeBefore2001(buf, w, year) {
   // Euro
@@ -323,7 +368,7 @@ function inspect(buf) {
   const ok = isV3968(buf);
   if (!ok) return { ok: false };
   const shift = hasDateShift(buf);
-  return { ok: true, year: currentYear(buf), dateShift: shift.any, keepHistory: shift.any && !shift.history, longAgoRight: longAgoRight(buf), seasonsRight: seasonsRight(buf), firstWorldCupRight: firstWorldCupRight(buf), titles: titles(buf), size: buf.length };
+  return { ok: true, year: currentYear(buf), dateShift: shift.any, keepHistory: shift.any && !shift.history, longAgoRight: longAgoRight(buf), seasonsRight: seasonsRight(buf), firstWorldCupRight: firstWorldCupRight(buf), hostsRight: hostsRight(buf), titles: titles(buf), size: buf.length };
 }
 
 // Change the start year. Returns the new file contents (the input is not changed).
@@ -350,6 +395,6 @@ function setStartYear(input, year, { titles: doTitles = true, dateShift = false,
 
 module.exports = {
   BASE_YEAR, MIN_YEAR, MAX_YEAR, EXE_SIZE, PRISTINE_SHA256, START_YEAR, YEAR_SITES,
-  TITLE_SHORT, TITLE_LONG, isV3968, currentYear, hasDateShift, addDateShift, nationStepCode, removeDateShift, undoYear, writeYear, writeLongAgo, longAgo, longAgoRight, LONG_AGO, seasonSites, seasonsRight, writeSeasons, writeOldYears, FIRST_WORLD_CUP, firstWorldCupRight, writeFirstWorldCup, FIXTURES_FROM, QUALIFIERS, writeTitles, titles,
+  TITLE_SHORT, TITLE_LONG, isV3968, currentYear, hasDateShift, addDateShift, nationStepCode, removeDateShift, undoYear, yearBytes, writeYear, writeLongAgo, longAgo, longAgoRight, LONG_AGO, seasonSites, seasonsRight, writeSeasons, writeOldYears, FIRST_WORLD_CUP, firstWorldCupRight, writeFirstWorldCup, hostRows, hostBytes, hostsRight, writeHosts, HOSTS, FIXTURES_FROM, QUALIFIERS, writeTitles, titles,
   inspect, setStartYear, PATCHES, NATION_STEP_AT,
 };
