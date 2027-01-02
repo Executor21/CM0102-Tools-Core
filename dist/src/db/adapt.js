@@ -35,6 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.OLD_NATIONS = void 0;
 exports.findOldNations = findOldNations;
+exports.decidedLater = decidedLater;
 exports.countedClubs = countedClubs;
 exports.words = words;
 exports.similarity = similarity;
@@ -126,6 +127,20 @@ function exchangeOldNations(nationB, list, ref) {
         (ref.get(low(x.main))?.subarray(TXT, TXT_END) ?? tm).copy(nationB, o + TXT);
         to.copy(nationB, m + TXT);
     }
+}
+/** a nation whose leagues the exe can switch off: how many clubs the database has in leagues of that nation (playable when there are enough) */
+/** a competition without a nation that the exe runs but that this database does not have (its row would stay empty): the exe can skip it */
+/** is the winner of a year known only after July of that year: the leagues and cups that are played from spring to autumn, the super cups of August, and the cups between continents */
+const AUTUMN = ["sweden", "norway", "finland", "united states", "usa", "japan", "south korea", "russia", "china", "iceland", "kazakhstan", "estonia", "latvia", "lithuania", "faroe islands"];
+function decidedLater(comp, nation) {
+    const n = low(comp), home = low(nation), sup = /super ?cup|charity shield|champions trophy/.test(n);
+    if (!home)
+        return /^european super cup$|intercontinental cup|^concacaf champions cup|merconorte|conmebol|mercosur|^african (champions|cup winners|caf)/.test(n);
+    if (home === "brazil")
+        return /national .*division|national championship/.test(n);
+    if (home === "japan" && sup)
+        return false;
+    return sup || AUTUMN.includes(home);
 }
 const low = (s) => String(s ?? "").trim().toLowerCase();
 const plain = (s) => low(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -2035,6 +2050,8 @@ function adaptApply(dir, outDir, choices, opts = {}) {
                     }
                 }
             }
+            // a competition that is decided after the start in July has no winner of the start year yet, or the game plays it and the history has that year twice
+            const until = (r) => (fill && opts.startYear === maxYear && decidedLater((0, text_1.decodeText)(cc2, r * COMP + 4, 51), nationName[cc2.readInt32LE(r * COMP + 93)] ?? "") ? maxYear - 1 : maxYear);
             const here = (v) => (v >= 0 && (v + 1) * CLUB <= gcl2.length ? hereBy.get(ckey(gcl2, v, gNat)) ?? -1 : -1);
             for (let r = 0; r < nComp; r++) {
                 const nm = (0, text_1.decodeText)(cc2, r * COMP + 4, 51), rn = refName(nm);
@@ -2058,7 +2075,7 @@ function adaptApply(dir, outDir, choices, opts = {}) {
                     let k = 0;
                     for (const i of then.get(rn) ?? []) {
                         const w = here(gh.readInt32LE(i + 10)), y = gh.readInt16LE(i + 8);
-                        if (y <= last || w < 0 || own.has(`${y}|${w}`))
+                        if (y <= last || y > until(r) || w < 0 || own.has(`${y}|${w}`))
                             continue;
                         row(i, w);
                         k++;
@@ -2071,7 +2088,7 @@ function adaptApply(dir, outDir, choices, opts = {}) {
                 let real2 = 0;
                 for (const i of then.get(rn) ?? []) {
                     const w = here(gh.readInt32LE(i + 10));
-                    if (w < 0)
+                    if (w < 0 || gh.readInt16LE(i + 8) > until(r))
                         continue;
                     row(i, w);
                     real2++;
@@ -2093,7 +2110,7 @@ function adaptApply(dir, outDir, choices, opts = {}) {
                     continue;
                 const t = Buffer.alloc(26);
                 t.writeInt32LE(r, 4);
-                t.writeInt16LE(maxYear, 8);
+                t.writeInt16LE(until(r), 8);
                 t.writeInt32LE(pool[0], 10);
                 t.writeInt32LE(pool[1] ?? -1, 14);
                 t.writeInt32LE(pool[2] ?? -1, 18);

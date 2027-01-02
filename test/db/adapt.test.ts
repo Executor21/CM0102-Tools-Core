@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { adaptPlan, adaptApply, words, similarity } from "../../src/db/adapt";
+import { adaptPlan, adaptApply, words, similarity, decidedLater } from "../../src/db/adapt";
 
 const SYN = path.join(path.resolve(__dirname, ".."), "testdata");
 const OLDG = process.env.CM_OLD_GAMES ?? "", OLD = path.join(OLDG, "00-01", "Data");   // the original games: CM_OLD_GAMES has 98-99, 99-00 and 00-01
@@ -88,4 +88,9 @@ test("5.1: the names the database's own exe looks for are read; the clean exe an
   const clean = GAME ? path.join(GAME, "..", "cm0102.exe") : "";
   if (!clean || !fs.existsSync(clean)) return;
   const c = readExeNames(clean); assert.equal(c.readable, true); assert.equal(c.count, 0);
+});
+
+test("4.0: what is decided after July has no winner of the start year yet", () => {
+  for (const [c, n, late] of [["American Major League", "United States", true], ["Swedish First Division", "Sweden", true], ["European Super Cup", "", true], ["Dutch Super Cup", "Holland", true], ["Intercontinental Cup", "", true],
+    ["European Champions Cup", "", false], ["English FA Cup", "England", false], ["Japanese Xerox Super Cup", "Japan", false], ["Brazilian Cup", "Brazil", false], ["Brazilian National Third Division", "Brazil", true]] as [string, string, boolean][]) assert.equal(decidedLater(c, n), late, c);
 });

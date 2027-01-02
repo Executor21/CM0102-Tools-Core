@@ -83,6 +83,14 @@ export interface AdaptItem {
 }
 /** a nation whose leagues the exe can switch off: how many clubs the database has in leagues of that nation (playable when there are enough) */
 /** a competition without a nation that the exe runs but that this database does not have (its row would stay empty): the exe can skip it */
+/** is the winner of a year known only after July of that year: the leagues and cups that are played from spring to autumn, the super cups of August, and the cups between continents */
+const AUTUMN = ["sweden", "norway", "finland", "united states", "usa", "japan", "south korea", "russia", "china", "iceland", "kazakhstan", "estonia", "latvia", "lithuania", "faroe islands"];
+export function decidedLater(comp: string, nation: string): boolean {
+  const n = low(comp), home = low(nation), sup = /super ?cup|charity shield|champions trophy/.test(n);
+  if (!home) return /^european super cup$|intercontinental cup|^concacaf champions cup|merconorte|conmebol|mercosur|^african (champions|cup winners|caf)/.test(n);
+  if (home === "brazil") return /national .*division|national championship/.test(n); if (home === "japan" && sup) return false;
+  return sup || AUTUMN.includes(home);
+}
 export interface AdaptGlobal { label: string; name: string; }
 export interface AdaptLeague { nation: string; /** the nation of the time that plays these leagues (West Germany in the leagues of Germany) */ old?: string; clubs: number; withPeople: number; playable: boolean; switches: number; /** why: ok, none (no club in any league of the nation), few (fewer than 8 clubs), nosquads (clubs but fewer than 12 with a squad) */ reason: "ok" | "none" | "few" | "nosquads"; }
 export interface AdaptTextFile { file: string; bytes: number; status: "copy" | "same" | "new"; }
@@ -1173,6 +1181,8 @@ export function adaptApply(dir: string, outDir: string, choices: Record<string, 
       const ckey = (b: Buffer, i: number, nats: string[]) => { const n = decodeText(b, i * CLUB + 4, 51); return (clubCore(n) || low(n)) + "|" + (nats[b.readInt32LE(i * CLUB + 83)] ?? ""); };
       if (fill) { for (let i = 0; i < nClubs; i++) { const k = ckey(cl, i, nNat); if (!hereBy.has(k)) hereBy.set(k, i); }
         for (let i = 0; i + 26 <= gh.length; i += 26) { const c = gh.readInt32LE(i + 4), y = gh.readInt16LE(i + 8); if (c >= 0 && c < refComps && y > 1800 && y <= maxYear) { const k = low(decodeText(gcc, c * COMP + 4, 51)); (then.get(k) ?? then.set(k, []).get(k)!).push(i); } } }
+      // a competition that is decided after the start in July has no winner of the start year yet, or the game plays it and the history has that year twice
+      const until = (r: number): number => (fill && opts.startYear === maxYear && decidedLater(decodeText(cc2, r * COMP + 4, 51), nationName[cc2.readInt32LE(r * COMP + 93)] ?? "") ? maxYear - 1 : maxYear);
       const here = (v: number): number => (v >= 0 && (v + 1) * CLUB <= gcl2.length ? hereBy.get(ckey(gcl2, v, gNat)) ?? -1 : -1);
       for (let r = 0; r < nComp; r++) {
         const nm = decodeText(cc2, r * COMP + 4, 51), rn = refName(nm); if (!refHas.has(rn)) continue;
@@ -1181,19 +1191,19 @@ export function adaptApply(dir: string, outDir: string, choices: Record<string, 
           if (!fill) continue; let last = 0; const own = new Set<string>();
           for (let i = 0; i + 26 <= ch.length; i += 26) if (ch.readInt32LE(i + 4) === r) { const y = ch.readInt16LE(i + 8); last = Math.max(last, y); for (const d of [-1, 0, 1]) own.add(`${y + d}|${ch.readInt32LE(i + 10)}`); }
           if (last > maxYear - 2) continue; let k = 0;
-          for (const i of then.get(rn) ?? []) { const w = here(gh.readInt32LE(i + 10)), y = gh.readInt16LE(i + 8); if (y <= last || w < 0 || own.has(`${y}|${w}`)) continue; row(i, w); k++; }
+          for (const i of then.get(rn) ?? []) { const w = here(gh.readInt32LE(i + 10)), y = gh.readInt16LE(i + 8); if (y <= last || y > until(r) || w < 0 || own.has(`${y}|${w}`)) continue; row(i, w); k++; }
           if (k) known.push(`${nm} ${k}`); continue;
         }
         const nat = cc2.readInt32LE(r * COMP + 93), cont = cc2.readInt32LE(r * COMP + 89);
         let real2 = 0;
-        for (const i of then.get(rn) ?? []) { const w = here(gh.readInt32LE(i + 10)); if (w < 0) continue; row(i, w); real2++; }
+        for (const i of then.get(rn) ?? []) { const w = here(gh.readInt32LE(i + 10)); if (w < 0 || gh.readInt16LE(i + 8) > until(r)) continue; row(i, w); real2++; }
         if (real2) { known.push(`${nm} ${real2}`); continue; }
         let pool = top(byDiv.get(r));
         if (NON_LEAGUE_CUP.test(rn)) { const f = Array.from({ length: nComp }, (_, i) => i).find(i => FIFTH_LEVEL.test(refName(decodeText(cc2, i * COMP + 4, 51)))); pool = top(f === undefined ? [] : byDiv.get(f)); }
         if (pool.length < 3 && nat >= 0) pool = top(byNat.get(nat));
         if (pool.length < 3 && nat < 0 && cont >= 0) pool = top(byCont.get(cont));
         if (!pool.length) continue;
-        const t = Buffer.alloc(26); t.writeInt32LE(r, 4); t.writeInt16LE(maxYear, 8);
+        const t = Buffer.alloc(26); t.writeInt32LE(r, 4); t.writeInt16LE(until(r), 8);
         t.writeInt32LE(pool[0], 10); t.writeInt32LE(pool[1] ?? -1, 14); t.writeInt32LE(pool[2] ?? -1, 18); t.writeInt32LE(-1, 22);
         rows.push(t); lines.push(nm);
       }

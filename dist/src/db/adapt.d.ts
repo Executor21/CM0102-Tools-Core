@@ -31,8 +31,7 @@ export interface AdaptItem {
     /** the action is done unless the user turns it off (rename: a new empty row is added instead; filler: left to CM Start Year) */
     on: boolean;
 }
-/** a nation whose leagues the exe can switch off: how many clubs the database has in leagues of that nation (playable when there are enough) */
-/** a competition without a nation that the exe runs but that this database does not have (its row would stay empty): the exe can skip it */
+export declare function decidedLater(comp: string, nation: string): boolean;
 export interface AdaptGlobal {
     label: string;
     name: string;

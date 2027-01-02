@@ -11,6 +11,7 @@
 - `createBlank`: `keepStaff` takes only the players out (`keepPlayers` takes only the staff out), `eraseCareers` and `eraseOfficials` empty those tables also when the people stay.
 - Adapt: the code that hides closed leagues on the start screen stands at another place of the exe. Before, `Enable Coloured Attributes` and `Enable Idle Sensitivity` of CM0102Patcher could not go into such an exe, because they use the same bytes.
 - League sizes, English Conference with 23 or 24 clubs: the FA Cup kept room for 22 of them and could draw a club twice. Its next list begins 8 bytes later now.
+- Adapt, original games with `fillLeagues`: a competition that is decided after July (American and Swedish leagues, European Super Cup, Intercontinental Cup) gets winners only up to the year before the start. Before, the start year could stand twice in its history.
 - `qualifiersFor(europe, asia)` gives the same bytes without a database, and `qualifiersIn(exe)` says which numbers an exe has. The class `World` of `db/worldio.ts` is exported, for programs that want the columns of a kind.
 - Tests: `test/db/hosts40.test.ts`, `test/db/qualifiers40.test.ts`.
 
