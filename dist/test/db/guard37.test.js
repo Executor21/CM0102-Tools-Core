@@ -65,6 +65,7 @@ const EXE = process.env.CM0102_EXE;
         strict_1.default.equal(sy.inspect(old).firstWorldCupRight, false);
         const next = Uint8Array.from(old);
         sy.writeFirstWorldCup(next, y);
+        sy.writeHosts(next, y);
         strict_1.default.deepEqual(guard.foreign(old, next), [], String(y));
         strict_1.default.ok(Buffer.from(next).equals(Buffer.from(right)));
     }

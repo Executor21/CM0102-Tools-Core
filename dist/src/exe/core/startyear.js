@@ -280,7 +280,7 @@ function hostRows(year) {
                 real = real.slice(0, 1); // its 32 nations are written in the code, Mexico is one of them (firstworldcup.json)
             return [comp, y, [NATION_AT[real[0]], real[1] ? NATION_AT[real[1]] : 0, 0, 0, 0, 0], FIXED, day, every];
         }
-        if (pick === OPEN && y - 5 <= year)
+        if (pick === OPEN && y - 5 <= year && year > BASE_YEAR)
             pick = 0; // the day of the choice is over, and nobody would choose any more
         return [comp, y, bids, pick, day, every];
     });
