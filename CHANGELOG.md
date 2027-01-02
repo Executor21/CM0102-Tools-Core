@@ -10,6 +10,7 @@
 - Qualifiers for fewer nations in Europe: a career from such a year stopped in June 2001 with `uefa_seeding..cpp 645`, because the seeds of 2001 have three nations by name. They are made as in every other year now.
 - `createBlank`: `keepStaff` takes only the players out (`keepPlayers` takes only the staff out), `eraseCareers` and `eraseOfficials` empty those tables also when the people stay.
 - Adapt: the code that hides closed leagues on the start screen stands at another place of the exe. Before, `Enable Coloured Attributes` and `Enable Idle Sensitivity` of CM0102Patcher could not go into such an exe, because they use the same bytes.
+- League sizes, English Conference with 23 or 24 clubs: the FA Cup kept room for 22 of them and could draw a club twice. Its next list begins 8 bytes later now.
 - `qualifiersFor(europe, asia)` gives the same bytes without a database, and `qualifiersIn(exe)` says which numbers an exe has. The class `World` of `db/worldio.ts` is exported, for programs that want the columns of a kind.
 - Tests: `test/db/hosts40.test.ts`, `test/db/qualifiers40.test.ts`.
 

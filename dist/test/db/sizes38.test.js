@@ -90,6 +90,9 @@ const P = (a, b) => ({ "Portuguese Premier League": a, "Portuguese Second League
     strict_1.default.match(api.freeProblem("Greece", G(24, 21)), /44 clubs together, and now have 45/);
     strict_1.default.match(api.freeProblem("Greece", G(9, 14)), /10 to 24/);
     strict_1.default.match(api.freeProblem("Greece", G(14.5, 14)), /10 to 24/);
+    // the FA Cup with 23 or 24 clubs in the Conference: its next list begins 8 bytes later, all 13 places or none
+    const fa = (c) => api.freeSizeBytes("England", { ...E(20, 24, 24, 24), "English Conference": c }).filter(b => b.at >= 0x16fd7e && b.at <= 0x17000a && ![0x16fe0d, 0x16feab].includes(b.at)).map(b => parseInt(b.new, 16) - parseInt(b.old, 16));
+    strict_1.default.deepEqual([fa(22).length, fa(20).length, fa(23), fa(24)], [0, 0, Array(13).fill(8), Array(13).fill(8)]);
     strict_1.default.equal(api.freeProblem("England", E(24, 24, 20, 24)), "");
     strict_1.default.match(api.freeProblem("England", E(20, 20, 24, 24)), /must have 92/);
     strict_1.default.match(api.freeProblem("Italy", { "Italian Serie A": 21 }), /14 to 20/);

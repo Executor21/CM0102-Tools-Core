@@ -126,6 +126,8 @@ function divisionBytes(d: string, n: number, any: boolean): SwapPatch["bytes"] {
   return out;
 }
 type Put = (at: number, was: number, now: number, len: number) => void;
+/** the FA Cup: where its code names the list behind the Conference clubs, and the byte there */
+const FA_LIST: [number, number][] = [...[0x16fd7e, 0x16fe62, 0x16fe69, 0x16fe78, 0x16fe9c, 0x16fea3, 0x16ff55, 0x16ff5c, 0x16ff6b, 0x16ff8f, 0x17000a].map(at => [at, 0x94] as [number, number]), [0x16ff96, 0x98], [0x16ffee, 0xa0]];
 /** What the cups and the other code of a place need for these numbers of clubs. `n` = clubs of a division, `sum` = all that count together. Places with a fixed list of
  *  entrants take the rest from the lower divisions; the numbers were read out of the cups' code and played in the Game Test Harness. The German Cup is in comps.ts. */
 const FITS: Record<string, (n: (d: string) => number, sum: number, put: Put, code: (at: number, old: string, now: string) => void) => void> = {
@@ -139,7 +141,9 @@ const FITS: Record<string, (n: (d: string) => number, sum: number, put: Put, cod
     if (a < 18) put(0x23fb1a, 5, 6, 1); else { code(0x23fc0f, "8b1d74f59c00391a75188b5c24140fbfce466683fe2089448c1c0f8484000000eb748b5c2414", "8b123b1574f59c00743c3b1570f59c007434eb1290909090909090909090909090909090" + "9090"); put(0x23fc90, 5, 0x7f, 1); }
   },
   // the FA Cup and the FA Trophy
-  England: (n, _, put) => { const c = n("English Conference"); put(0x16fae2, 22, c, 1); put(0x16fae7, 38, 60 - c, 1); put(0x16fe0d, 21, c - 1, 1); put(0x16feab, 37, 59 - c, 1); for (const at of [0x1713cb, 0x1713db]) put(at, 10, 32 - c, 1); put(0x171429, 60, 6 * (32 - c), 1); },
+  England: (n, _, put) => { const c = n("English Conference"); put(0x16fae2, 22, c, 1); put(0x16fae7, 38, 60 - c, 1); put(0x16fe0d, 21, c - 1, 1); put(0x16feab, 37, 59 - c, 1); for (const at of [0x1713cb, 0x1713db]) put(at, 10, 32 - c, 1); put(0x171429, 60, 6 * (32 - c), 1);
+    // the FA Cup keeps the Conference in 22 places of the stack (0x56fab0): with 23 or 24 clubs the list behind it, which then has as many clubs fewer, begins 8 bytes later, or a club is drawn twice
+    const up = c > 22 ? 8 : 0; for (const [at, was] of FA_LIST) put(at, was, was + up, 1); },
   Sweden: (n, _, put) => put(0x48dafa, 30, 16 + n("Swedish Premier Division"), 1),   // the cup of 244
   Denmark: (_, sum, put) => put(0x15131d, 288, 6 * (92 - sum), 4),   // the cup of 92
   Turkey: (_, sum, put, code) => {   // the cup of 64: more or fewer clubs of Category B
@@ -195,7 +199,7 @@ export function freeSizeBytes(place: string, sizes: Record<string, number>): Swa
  *  hold another value (the points for a win) */
 export function freeSizesIn(exe: Uint8Array, loose: (at: number) => boolean = () => false): { place: string; sizes: Record<string, number>; bytes: SwapPatch["bytes"] }[] {
   const out: { place: string; sizes: Record<string, number>; bytes: SwapPatch["bytes"] }[] = [], u16 = (o: number) => exe[o] | (exe[o + 1] << 8);
-  const there = (l: SwapPatch["bytes"]) => l.length > 0 && l.every(b => { for (let i = 0; i < b.new.length / 2; i++) if (exe[b.at + i] !== parseInt(b.new.slice(2 * i, 2 * i + 2), 16) && !loose(b.at + i)) return false; return true; });
+  const there = (l: SwapPatch["bytes"]) => l.length > 0 && l.every(b => { for (let i = 0; i < b.new.length / 2; i++) if (exe[b.at + i] !== parseInt(b.new.slice(2 * i, 2 * i + 2), 16) && !loose(b.at + i) && !FA_LIST.some(x => x[0] === b.at && x[1] === exe[b.at])) return false; return true; });   // an exe made before 4.0 has the old bytes of the FA Cup
   for (const [place, f] of Object.entries(FREE_PLACES)) {
     const set = (SEASONS.sets[place] ?? []).find(x => there(x.bytes)); if (set) { out.push({ place, sizes: set.sizes, bytes: set.bytes }); continue; }
     const sizes: Record<string, number> = {}; for (const d of own(ALL[place])) { const x = FREE[d], at = x.clubsAt || x.more?.find(m => m[1] === "n")?.[0] || 0; sizes[d] = u16(at); }
