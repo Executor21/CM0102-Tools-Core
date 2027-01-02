@@ -338,6 +338,9 @@ function writeBefore2001(buf, w, year) {
         w.patch(PATCHES.fixworldcuppre2000);
         for (const o of [0x511c4d, 0x511c88, 0x511ca4, 0x511cb8, 0x5182dc, 0x52036e])
             w.u16(o, year);
+        // Asia's campaign with Europe's (1996): from 1994 or 1995 it came 1 or 2 years early, and its play-off in the autumn of 1999 (1994) had no European nation to meet: "Database..cpp 13126"
+        if (year === 1994 || year === 1995)
+            w.u16(0x511cb8, 1996);
     }
     if (year === 1997 || year === 1989 || year === 1993 || year === 1991) {
         const q = (year === 1991 || year === 1989) ? 1992 : year === 1993 ? 1996 : 2000;

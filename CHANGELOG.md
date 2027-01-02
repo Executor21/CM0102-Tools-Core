@@ -14,6 +14,7 @@
 - Adapt, original games with `fillLeagues`: a competition that is decided after July (American and Swedish leagues, European Super Cup, Intercontinental Cup) gets winners only up to the year before the start. Before, the start year could stand twice in its history.
 - `qualifiersFor(europe, asia)` gives the same bytes without a database, and `qualifiersIn(exe)` says which numbers an exe has. The class `World` of `db/worldio.ts` is exported, for programs that want the columns of a kind.
 - **No made-up winners for competitions that the game never asks about** (Recopa, African Super Cup, leagues of nations that cannot be played and so on, 110 in all). `fixHistoryWinners` and Import History gave each of them a holder from the year before the start, also when the competition began later. The check `hist_more` does not ask for them any more.
+- **Start years 1994 and 1995: the Asian qualifiers for the World Cup are played in the same years as the others.** They began in the start year itself, and the play-off against a European nation in 1999 had no opponent (`Database..cpp 13126`).
 - Tests: `test/db/hosts40.test.ts`, `test/db/qualifiers40.test.ts`.
 
 ## 3.9.0
