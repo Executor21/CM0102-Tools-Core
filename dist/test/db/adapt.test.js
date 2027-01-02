@@ -147,3 +147,8 @@ const GAME = process.env.CM_CLEAN_DATA ?? "", OLD99 = path.join(OLDG, "99-00", "
     strict_1.default.equal(c.readable, true);
     strict_1.default.equal(c.count, 0);
 });
+(0, node_test_1.test)("4.0: what is decided after July has no winner of the start year yet", () => {
+    for (const [c, n, late] of [["American Major League", "United States", true], ["Swedish First Division", "Sweden", true], ["European Super Cup", "", true], ["Dutch Super Cup", "Holland", true], ["Intercontinental Cup", "", true],
+        ["European Champions Cup", "", false], ["English FA Cup", "England", false], ["Japanese Xerox Super Cup", "Japan", false], ["Brazilian Cup", "Brazil", false], ["Brazilian National Third Division", "Brazil", true]])
+        strict_1.default.equal((0, adapt_1.decidedLater)(c, n), late, c);
+});
