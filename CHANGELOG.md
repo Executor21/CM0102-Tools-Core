@@ -7,7 +7,9 @@
 - `hostsRight`, `writeHosts`, `hostRows`, `yearBytes` in `startyear.js`; `inspect` has `hostsRight`, so a program can give an exe of an older version the new list.
 - **Qualifiers for the nations of an older year** (`db/qualifiers.ts`): `hideNations` takes nations that did not exist yet out of Europe and Asia, and `qualifiersPatch` gives the exe the numbers that fit. 30 to 40 nations of Europe play in groups of 3 and 4 with six match days, 50 (1992) in groups of 5 and 6, and Asia can have 40. The method is that of the old databases 65-66, 77-78 and 84-85 (Cam F, bruebous, guidocimm, davdav, Nick+Co, Tapani); the size of each group is worked out by our own 45 bytes, so any of these numbers fits. `CONFIG.zoneNeed` tells the checks.
 - `hostBytes(2001)` gives the list with the real hosts for a game that starts in 2001 too, for a program that offers it as a patch. A start year of 2001 itself stays as it was.
+- Qualifiers for fewer nations in Europe: a career from such a year stopped in June 2001 with `uefa_seeding..cpp 645`, because the seeds of 2001 have three nations by name. They are made as in every other year now.
 - `createBlank`: `keepStaff` takes only the players out (`keepPlayers` takes only the staff out), `eraseCareers` and `eraseOfficials` empty those tables also when the people stay.
+- Adapt: the code that hides closed leagues on the start screen stands at another place of the exe. Before, `Enable Coloured Attributes` and `Enable Idle Sensitivity` of CM0102Patcher could not go into such an exe, because they use the same bytes.
 - `qualifiersFor(europe, asia)` gives the same bytes without a database, and `qualifiersIn(exe)` says which numbers an exe has. The class `World` of `db/worldio.ts` is exported, for programs that want the columns of a kind.
 - Tests: `test/db/hosts40.test.ts`, `test/db/qualifiers40.test.ts`.
 

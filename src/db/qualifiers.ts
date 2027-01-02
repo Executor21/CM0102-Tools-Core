@@ -36,6 +36,8 @@ export function qualifiersFor(europe: number, asia: number): QualifiersPatch | n
     b.push({ at: 0x17f614, old: "33", new: hex(europe) }, { at: 0x17f770, old: "33", new: hex(europe) }, { at: EURO_SIZE.at, old: EURO_SIZE.old, new: size(few ? 4 : 6) });
     // the real draws and results of Euro 2000 and the World Cup 2002 have nations that are not there
     b.push({ at: 0x17dbbb, old: "0f85250b0000", new: "e9260b000090" }, { at: 0x51dbbe, old: "0f827e020000", new: "e97f02000090" });
+    // the seeds of the UEFA in the summer of 2001 are those of the real list, with three nations by name: without them the game stops with "uefa_seeding..cpp 645". The list is made as in every other year
+    b.push({ at: 0x503ef7, old: "0f8586000000", new: "e98700000090" });
     if (few) {
       b.push({ at: 0x519e47, old: "32", new: hex(europe) }, { at: 0x519f8a, old: "32", new: hex(europe) }, { at: CUP_SIZE.at, old: CUP_SIZE.old, new: size(4) });
       for (const at of [0x17fb88, 0x17fbee, 0x51a32e, 0x51a393]) b.push({ at, old: "04", new: "03" });   // the table of the second places counts the first three of each group
