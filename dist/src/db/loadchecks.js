@@ -114,6 +114,10 @@ const more = (n) => (n > MAXN ? [`… and ${n - MAXN} more`] : []);
 // ---- 1. history: the competitions the game asks for a last winner ----------------------------------------------------------------------------------------
 /** the competitions whose winner the game needs at the start (world_club_cup..cpp 209, asia_super_cup..cpp 209, uefa_seeding..cpp 861, comp_stats..cpp 1664) */
 const HARD_HISTORY = ["European Champions Cup", "Asian Cup Winners' Cup", "Asian Club Championship", "South American Copa Libertadores", "CONCACAF Champions Cup"];
+/** competitions that have a history in the clean database and no code in the exe (their name stands nowhere in it, or only in its list of records): the game never asks who won them, so they get no made-up
+ *  winner. Before, a game of 1984 showed the winner of a Recopa of 1983 (the first was in 1989). Yugoslavia, Czechoslovakia and the champions of Africa are not here: other programs give them a place in the exe */
+const NEVER_READ = /^(new south wales|queensland|south australian|victorian|western australian|cis champions|chinese|south african|african (caf|cup winners'|super) cup|south american (super cup|conmebol cup|recopa)$|concacaf cup winners|mexican|prepre|austrian|swiss|brazilian ta.a brazil|irish (first division shield|shield|top four|dublin|p\.j\.|north-south|blaxnit|texaco|tyler)|japanese u-18|english (isthmian|southern|northern premier) league|luxembourg|indonesian|singapore|afro-asian|gulf club|arab |far east|hong kong|indian |malaysia|thai |korean president|swedish third division)/;
+const MORE_HISTORY = loaddata_1.REF_HISTORY_COMPS.filter(n => !HARD_HISTORY.includes(n) && !NEVER_READ.test(low(n)));
 function histRows(db) {
     const ch = fileOf(db, "club_comp_history.dat"), out = [];
     if (ch)
@@ -153,13 +157,11 @@ function historyMissing(db, names, needWinner) {
 }
 function historyKeyProblems(db) { return historyMissing(db, HARD_HISTORY, true).map(([, n, w]) => `${n}: ${w}`); }
 function historyMoreProblems(db) {
-    const hard = new Set(HARD_HISTORY.map(low));
-    return historyMissing(db, loaddata_1.REF_HISTORY_COMPS.filter(n => !hard.has(low(n))), false).map(([, n]) => n);
+    return historyMissing(db, MORE_HISTORY, false).map(([, n]) => n);
 }
 /** gives every competition that lacks a winner one history row (the same rule as Adapt's HISTORY step: the clubs of highest reputation of its division, nation or continent) */
 function fixHistoryWinners(db, which, /** year of the new rows (Import History: before the start of the game) */ year) {
-    const hard = new Set(HARD_HISTORY.map(low));
-    const todo = which === "hist_key" ? historyMissing(db, HARD_HISTORY, true) : historyMissing(db, loaddata_1.REF_HISTORY_COMPS.filter(n => !hard.has(low(n))), false);
+    const todo = which === "hist_key" ? historyMissing(db, HARD_HISTORY, true) : historyMissing(db, MORE_HISTORY, false);
     if (!todo.length)
         return { added: 0 };
     const ci = compInfo(db), ch = fileOf(db, "club_comp_history.dat");

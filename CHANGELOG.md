@@ -13,6 +13,7 @@
 - League sizes, English Conference with 23 or 24 clubs: the FA Cup kept room for 22 of them and could draw a club twice. Its next list begins 8 bytes later now.
 - Adapt, original games with `fillLeagues`: a competition that is decided after July (American and Swedish leagues, European Super Cup, Intercontinental Cup) gets winners only up to the year before the start. Before, the start year could stand twice in its history.
 - `qualifiersFor(europe, asia)` gives the same bytes without a database, and `qualifiersIn(exe)` says which numbers an exe has. The class `World` of `db/worldio.ts` is exported, for programs that want the columns of a kind.
+- **No made-up winners for competitions that the game never asks about** (Recopa, African Super Cup, leagues of nations that cannot be played and so on, 110 in all). `fixHistoryWinners` and Import History gave each of them a holder from the year before the start, also when the competition began later. The check `hist_more` does not ask for them any more.
 - Tests: `test/db/hosts40.test.ts`, `test/db/qualifiers40.test.ts`.
 
 ## 3.9.0
