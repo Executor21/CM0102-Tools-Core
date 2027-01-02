@@ -14,3 +14,11 @@ export interface QualifiersPatch {
 export declare function hideNations(db: Database, names: string[]): string[];
 /** the numbers of the exe for the nations of this database; null = those of the game are right */
 export declare function qualifiersPatch(db: Database): QualifiersPatch | null;
+/** the same for so many nations of Europe and Asia */
+export declare function qualifiersFor(europe: number, asia: number): QualifiersPatch | null;
+/** which numbers of these an exe has: nations of Europe and of Asia, with the bytes; null = those of the original game, or others */
+export declare function qualifiersIn(exe: Uint8Array): {
+    europe: number;
+    asia: number;
+    runs: [number, number[]][];
+} | null;

@@ -3,6 +3,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.QUALIFIERS = void 0;
 exports.hideNations = hideNations;
 exports.qualifiersPatch = qualifiersPatch;
+exports.qualifiersFor = qualifiersFor;
+exports.qualifiersIn = qualifiersIn;
 // The qualifiers of the World Cup and the European Championship when Europe (or Asia) has fewer nations, as before 1992: the nations that did not exist yet leave
 // their continent and are not in any draw or list of the game. The exe stops with an error box under 51 nations in Europe and 44 in Asia, so its numbers change:
 //  - 30 to 40 nations: groups of 3 and 4 with six match days, in place of 5 and 6 with ten. The idea and most places are those of the old databases 65-66, 77-78 and 84-85
@@ -38,8 +40,10 @@ const hex = (n, size = 1) => { const b = Buffer.alloc(size); b.writeUIntLE(n, 0,
 const size = (most) => `530fbe99ff00000083c3028b81f200000099f7fb0fbe5c24084339d37d014083f8${hex(most)}7e05b8${hex(most, 4)}5bc20400`;
 const EURO_SIZE = { at: 0x17d9d0, old: "0fbe81f600000081ec00020000480f84970000004874708d4424008d8c240001000050516a006a006874469c00" }, CUP_SIZE = { at: 0x518dd0, old: "0fbe81f600000081ec0002000083f8037759ff2485ac8e91008a8424040200003c02741f3c04741b3c06eb0d8a" };
 /** the numbers of the exe for the nations of this database; null = those of the game are right */
-function qualifiersPatch(db) {
-    const europe = on(db, EUROPE), asia = on(db, ASIA), b = [], zones = {};
+function qualifiersPatch(db) { return qualifiersFor(on(db, EUROPE), on(db, ASIA)); }
+/** the same for so many nations of Europe and Asia */
+function qualifiersFor(europe, asia) {
+    const b = [], zones = {};
     if (europe < 51) {
         if (!(europe === 50 || (europe >= 30 && europe <= 40)))
             throw new binary_1.CMError(`the qualifiers cannot be played with ${europe} nations in Europe (51, 50, or 30 to 40)`);
@@ -48,6 +52,8 @@ function qualifiersPatch(db) {
         b.push({ at: 0x17f614, old: "33", new: hex(europe) }, { at: 0x17f770, old: "33", new: hex(europe) }, { at: EURO_SIZE.at, old: EURO_SIZE.old, new: size(few ? 4 : 6) });
         // the real draws and results of Euro 2000 and the World Cup 2002 have nations that are not there
         b.push({ at: 0x17dbbb, old: "0f85250b0000", new: "e9260b000090" }, { at: 0x51dbbe, old: "0f827e020000", new: "e97f02000090" });
+        // the seeds of the UEFA in the summer of 2001 are those of the real list, with three nations by name: without them the game stops with "uefa_seeding..cpp 645". The list is made as in every other year
+        b.push({ at: 0x503ef7, old: "0f8586000000", new: "e98700000090" });
         if (few) {
             b.push({ at: 0x519e47, old: "32", new: hex(europe) }, { at: 0x519f8a, old: "32", new: hex(europe) }, { at: CUP_SIZE.at, old: CUP_SIZE.old, new: size(4) });
             for (const at of [0x17fb88, 0x17fbee, 0x51a32e, 0x51a393])
@@ -68,4 +74,17 @@ function qualifiersPatch(db) {
     if (!b.length)
         return null;
     return { id: exports.QUALIFIERS, note: `World Cup and European Championship qualifiers for ${[europe < 51 ? `${europe} nations of Europe` : "", asia < 44 ? `${asia} of Asia` : ""].filter(Boolean).join(" and ")}`, bytes: b.sort((x, y) => x.at - y.at), zones };
+}
+/** which numbers of these an exe has: nations of Europe and of Asia, with the bytes; null = those of the original game, or others */
+function qualifiersIn(exe) {
+    const europe = exe[0x17f614], asia = exe[0x513f77];
+    let p = null;
+    try {
+        p = qualifiersFor(europe, asia);
+    }
+    catch {
+        return null;
+    }
+    const runs = p?.bytes.map(x => [x.at, [...Buffer.from(x.new, "hex")]]);
+    return runs?.every(([at, l]) => l.every((v, i) => exe[at + i] === v)) ? { europe, asia, runs } : null;
 }

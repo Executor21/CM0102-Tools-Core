@@ -2339,13 +2339,14 @@ function adaptApply(dir, outDir, choices, opts = {}) {
                     if (id !== undefined && id >= 0 && id < 256 && !ids.includes(id))
                         ids.push(id);
                 }
-                const SITE = 0x81d767, CAVE = 0x9660e5, BACK = 0x81d76d, SKIP = 0x81db7e;
+                const SITE = 0x81d767, CAVE = 0x966500, BACK = 0x81d76d, SKIP = 0x81db7e;
                 const so = at(SITE), coff = at(CAVE);
                 const orig = [0x0f, 0x84, 0x11, 0x04, 0x00, 0x00];
                 const siteOk = so >= 0 && orig.every((v, k) => buf[so + k] === v);
                 const need = 6 + ids.length * 10 + 5 + 7 + 7 + 2 + 10 + 5;
-                // the cave is the unused tail of the .text section (zeros after its code, inside the last mapped page)
-                const caveOk = coff > 0 && need + 16 <= 0xf1b && buf.subarray(coff, coff + need + 16).every(v => v === 0);
+                // the cave is the unused tail of the .text section (zeros after its code, inside the last mapped page).
+                // CM0102Patcher has places of its own in it: Coloured Attributes, Idle Sensitivity and the dates from 0x9660e8 to 0x96648a, the currency at 0x966a00
+                const caveOk = coff > 0 && need + 16 <= 0x500 && buf.subarray(coff, coff + need + 16).every(v => v === 0);
                 if (ids.length && siteOk && caveOk) {
                     const c = [];
                     const rel = (to, at0) => { const r = to - (CAVE + at0 + 4); return [r & 255, (r >> 8) & 255, (r >> 16) & 255, (r >> 24) & 255]; };
