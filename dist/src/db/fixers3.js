@@ -94,9 +94,9 @@ function zoneProblems(db, dir) {
         const ci = idx(z.continent);
         if (ci < 0)
             continue;
-        const have = per.get(ci) ?? 0;
-        if (have < z.need)
-            out.push(`${z.label}: ${have} nations, the qualifiers need ${z.need} (${z.code})`);
+        const have = per.get(ci) ?? 0, need = config_1.CONFIG.zoneNeed(z.continent, z.need);
+        if (have < need)
+            out.push(`${z.label}: ${have} nations, the qualifiers need ${need} (${z.code})`);
     }
     if (na >= 0 && (r6 < 25 || r7 < 10))
         out.push(`North and Central America (World Cup qualifiers): ${r6} Caribbean nations (need 25), ${r7} others (need 10) (wc_concacaf_cup..cpp 0x467 / 0x4aa)`);

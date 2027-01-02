@@ -109,13 +109,13 @@ const GAME = process.env.CM_CLEAN_DATA ?? "", OLD99 = path.join(OLDG, "99-00", "
     if (process.env.KEEP_EXE)
         fs.writeFileSync(process.env.KEEP_EXE, b);
     strict_1.default.equal(a.length, b.length);
-    // switches (0x74 -> 0xeb), the jump into the cave at file offset 0x41d767 and the cave itself at 0x5660e5 - 0x1000 + 0x1000 = 0x566 0e5 (file offset = va - 0x400000)
+    // switches (0x74 -> 0xeb), the jump into the cave at file offset 0x41d767 and the cave itself at 0x566500 (file offset = va - 0x400000)
     let sw = 0, other = 0;
     for (let i = 0; i < a.length; i++)
         if (a[i] !== b[i]) {
             if (a[i] === 0x74 && b[i] === 0xeb)
                 sw++;
-            else if ((i >= 0x41d767 && i < 0x41d76d) || (i >= 0x5660e5 && i < 0x5660e5 + 0x200) || (i >= 0x1f0 && i < 0x200))
+            else if ((i >= 0x41d767 && i < 0x41d76d) || (i >= 0x566500 && i < 0x566500 + 0x200) || (i >= 0x1f0 && i < 0x200))
                 other++; // (the .text virtual size in the section header grows over the cave)
             else
                 strict_1.default.fail("unexpected change at " + i.toString(16));
@@ -124,13 +124,13 @@ const GAME = process.env.CM_CLEAN_DATA ?? "", OLD99 = path.join(OLDG, "99-00", "
     strict_1.default.ok(other > 20);
     strict_1.default.equal(b[0x41d767], 0xe9);
     const rel = b.readInt32LE(0x41d768);
-    strict_1.default.equal(0x81d76c + rel, 0x9660e5);
+    strict_1.default.equal(0x81d76c + rel, 0x966500);
     strict_1.default.equal(b[0x41d76c], 0x90);
     strict_1.default.equal(b[0x41d76d], a[0x41d76d]); // the 6th byte is a nop, the next instruction is untouched
     strict_1.default.ok(r.exe && r.exe.off >= 44);
     strict_1.default.ok(r.report.some(x => /leagues hidden on the league selection screen/.test(x)));
     // the hidden ids are the ids of the new database itself (Greece is 70 in CM 99/00, 76 in the CM0102 database): a "cmp byte [ebp],id" for each in the cave
-    const cave = b.subarray(0x5660e5, 0x5660e5 + 0x200), nb = fs.readFileSync(path.join(out, "Data", "nation.dat")), names = new Map(), hidden = [];
+    const cave = b.subarray(0x566500, 0x566500 + 0x200), nb = fs.readFileSync(path.join(out, "Data", "nation.dat")), names = new Map(), hidden = [];
     for (let i = 0; i < nb.length; i += 290)
         names.set(nb.readInt32LE(i), nb.toString("latin1", i + 4, nb.indexOf(0, i + 4)));
     for (let i = 0; i + 4 < cave.length; i++)
@@ -146,4 +146,9 @@ const GAME = process.env.CM_CLEAN_DATA ?? "", OLD99 = path.join(OLDG, "99-00", "
     const c = readExeNames(clean);
     strict_1.default.equal(c.readable, true);
     strict_1.default.equal(c.count, 0);
+});
+(0, node_test_1.test)("4.0: what is decided after July has no winner of the start year yet", () => {
+    for (const [c, n, late] of [["American Major League", "United States", true], ["Swedish First Division", "Sweden", true], ["European Super Cup", "", true], ["Dutch Super Cup", "Holland", true], ["Intercontinental Cup", "", true],
+        ["European Champions Cup", "", false], ["English FA Cup", "England", false], ["Japanese Xerox Super Cup", "Japan", false], ["Brazilian Cup", "Brazil", false], ["Brazilian National Third Division", "Brazil", true]])
+        strict_1.default.equal((0, adapt_1.decidedLater)(c, n), late, c);
 });

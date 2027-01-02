@@ -21,6 +21,7 @@ export function undoYear(buf: any): {
     year: number;
     undone: number;
 };
+export function yearBytes(buf: any, year: any): Map<any, any>;
 export function writeYear(buf: any, year: any, rec: any): void;
 export function writeLongAgo(buf: any, year: any, rec: any): void;
 export function longAgo(buf: any): number[];
@@ -40,6 +41,16 @@ export const FIRST_WORLD_CUP: {
 };
 export function firstWorldCupRight(buf: any): any;
 export function writeFirstWorldCup(buf: any, year: any, rec: any): void;
+export function hostRows(year: any): (number | any[])[][];
+export function hostBytes(year: any): number[];
+export function hostsRight(buf: any): boolean;
+export function writeHosts(buf: any, year: any, rec: any): void;
+export const HOSTS: {
+    at: number;
+    code: string;
+    room: number;
+    rows: (number | number[])[][];
+};
 export const FIXTURES_FROM: 1754081;
 export const QUALIFIERS: number[];
 export function writeTitles(buf: any, year: any, w?: {
@@ -63,6 +74,7 @@ export function inspect(buf: any): {
     longAgoRight?: undefined;
     seasonsRight?: undefined;
     firstWorldCupRight?: undefined;
+    hostsRight?: undefined;
     titles?: undefined;
     size?: undefined;
 } | {
@@ -73,6 +85,7 @@ export function inspect(buf: any): {
     longAgoRight: boolean;
     seasonsRight: boolean;
     firstWorldCupRight: any;
+    hostsRight: boolean;
     titles: {
         short: string;
         long: string;

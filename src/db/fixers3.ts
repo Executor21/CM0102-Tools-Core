@@ -39,7 +39,7 @@ export function zoneProblems(db: Database, dir: string): string[] {
     if (hasCont(c, cn.length)) { if (!ZONES.some(z => z.continent === cn[c] && z.exclude?.includes(nm))) per.set(c, (per.get(c) ?? 0) + 1); }
     if (!hasCont(c, cn.length) || c === na) { const r = nb[i + NATION_REGION]; if (r === 6) r6++; else if (r === 7) r7++; }
   }
-  for (const z of ZONES) { const ci = idx(z.continent); if (ci < 0) continue; const have = per.get(ci) ?? 0; if (have < z.need) out.push(`${z.label}: ${have} nations, the qualifiers need ${z.need} (${z.code})`); }
+  for (const z of ZONES) { const ci = idx(z.continent); if (ci < 0) continue; const have = per.get(ci) ?? 0, need = CONFIG.zoneNeed(z.continent, z.need); if (have < need) out.push(`${z.label}: ${have} nations, the qualifiers need ${need} (${z.code})`); }
   if (na >= 0 && (r6 < 25 || r7 < 10)) out.push(`North and Central America (World Cup qualifiers): ${r6} Caribbean nations (need 25), ${r7} others (need 10) (wc_concacaf_cup..cpp 0x467 / 0x4aa)`);
   return out;
 }

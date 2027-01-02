@@ -83,6 +83,10 @@ function writeIndex(head, entries) {
 function keepPlayersOnly(dir) {
     return compactPeople(dir, (db, sid) => db.po(sid) >= 0, false, false);
 }
+/** removes every player, those who are also staff among them */
+function keepStaffOnly(dir) {
+    return compactPeople(dir, (db, sid) => db.po(sid) < 0, false, false);
+}
 /** keeps the people for whom keep() is true; the rest are removed and everybody is renumbered (staff.dat only; the history files must be reset by the caller) */
 function compactPeople(dir, keep, backup, remapFav, keepJournal = false, into) {
     const db = new database_1.Database(dir);
@@ -243,6 +247,13 @@ function createBlank(srcDir, outDir, opt) {
             fs.copyFileSync(p, path.join(out, f));
     }
     let keptInfo = null;
+    const whole = opt.eraseStaff && !opt.keepPlayers && !opt.keepStaff, kind = opt.keepPlayers ? "players" : "staff";
+    if (opt.eraseStaff && opt.keepPlayers && opt.keepStaff)
+        throw new binary_1.CMError("either the players or the staff can stay when people go, not both");
+    if (opt.eraseStaff && opt.keepStaff) {
+        keptInfo = keepStaffOnly(out);
+        opt = { ...opt, eraseStaff: false };
+    }
     if (opt.eraseStaff && opt.keepPlayers) {
         keptInfo = keepPlayersOnly(out);
         opt = { ...opt, eraseStaff: false };
@@ -318,7 +329,16 @@ function createBlank(srcDir, outDir, opt) {
     if (keptInfo) {
         placeholder("staff_history.dat", 17);
         placeholder("staff_comp_history.dat", 18); // career history of the removed people
-        summary.push(`kept ${keptInfo.kept} players (with their staff data, if they had any); removed ${keptInfo.removed} people who were only staff`);
+        summary.push(kind === "players" ? `kept ${keptInfo.kept} players (with their staff data, if they had any); removed ${keptInfo.removed} people who were only staff` : `kept ${keptInfo.kept} people of the staff; removed ${keptInfo.removed} players`);
+    }
+    if (!whole && !keptInfo && opt.eraseCareers) {
+        placeholder("staff_history.dat", 17);
+        placeholder("staff_comp_history.dat", 18);
+        summary.push("emptied the careers and the awards of the people");
+    }
+    if (!whole && opt.eraseOfficials && fs.existsSync(path.join(out, "officials.dat"))) {
+        placeholder("officials.dat", entries.find(e => e.name === "officials.dat")?.tid ?? 0);
+        summary.push("officials replaced by one placeholder");
     }
     if (opt.eraseHistory && !config_1.CONFIG.blankKeepsLastSeason) {
         placeholder("club_comp_history.dat", 19);

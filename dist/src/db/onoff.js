@@ -154,7 +154,7 @@ exports.ONOFF = [
  *  0x42be2a) and closes at once, with no message (played 2026-12-26). Hidden on the league selection screen (the code of Adapt, or a cleared list) it cannot happen.
  *  `at` = place in the file of a virtual address, -1 = not in it. */
 function brazilCupClosed(exe, at, brazil) {
-    const cup = at(0x833027), jump = at(0x81d767), cave = at(0x9660e5);
+    const cup = at(0x833027), jump = at(0x81d767), cave = at(0x81d76c + (at(0x81d767) >= 0 ? exe.readInt32LE(at(0x81d767) + 1) : 0));
     if (cup < 0 || exe[cup] !== 0xeb || jump < 0)
         return false;
     if (exe[jump] !== 0xe9 || cave < 0)

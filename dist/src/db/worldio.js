@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.WORLD_KINDS = void 0;
+exports.World = exports.WORLD_KINDS = void 0;
 exports.exportWorld = exportWorld;
 exports.importWorld = importWorld;
 // Excel / CSV export and import of the records that are not people or clubs, with every field: referees, cities, stadiums, club competitions,
@@ -265,6 +265,7 @@ class World {
         return i;
     }
 }
+exports.World = World;
 const REF_HELP = { allowing_flow: "Lets the game flow", discipline: "Discipline: how fast he shows cards", important_matches: "Important Matches", pressure: "Pressure", refereeing: "Refereeing", running_line: "Running The Line", time_keeping: "Timekeeping" };
 function keyOf(kind, get) {
     const n = (c) => (0, binary_1.norm)(get(c).replace(/\s*\(#\d+\)\s*$/, ""));

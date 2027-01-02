@@ -15,4 +15,6 @@ exports.CONFIG = {
     startYear: 2001,
     /** clubs that the league code needs in a division (original name), when its size was changed (League Sizes in Database Builder). Default: the number of the original game. */
     divisionClubs: (name, normal) => { void name; return normal; },
+    /** nations that the qualifiers need in a continent ("Europe", "Asia"), when the exe of this database counts fewer (qualifiers.ts). Default: the number of the original game. */
+    zoneNeed: (continent, normal) => { void continent; return normal; },
 };

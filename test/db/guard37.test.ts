@@ -18,7 +18,7 @@ test("an exe that an older version made gets the nations of its first World Cup"
   const orig = new Uint8Array(fs.readFileSync(EXE!));
   for (const y of Object.keys(sy.FIRST_WORLD_CUP).map(Number)) {
     const right = sy.setStartYear(orig, y).bytes, old = Uint8Array.from(right); for (const [o, h] of sy.FIRST_WORLD_CUP[y]) for (let i = 0; i < h.length / 2; i++) old[o + i] = orig[o + i];
-    assert.equal(sy.inspect(old).firstWorldCupRight, false); const next = Uint8Array.from(old); sy.writeFirstWorldCup(next, y);
+    assert.equal(sy.inspect(old).firstWorldCupRight, false); const next = Uint8Array.from(old); sy.writeFirstWorldCup(next, y); sy.writeHosts(next, y);
     assert.deepEqual(guard.foreign(old, next), [], String(y)); assert.ok(Buffer.from(next).equals(Buffer.from(right)));
   }
 });

@@ -4,6 +4,10 @@ export interface BlankOptions {
     eraseHistory: boolean;
     /** together with eraseStaff: keep every person that is a player (with their staff record, if any) and remove only the people who are just staff */
     keepPlayers?: boolean;
+    /** together with eraseStaff: the other way round, keep the people who are only staff and remove every player */
+    keepStaff?: boolean;
+    /** careers and awards of the people who stay (they always go when people go: they are tied to the old numbers) */
+    eraseCareers?: boolean;
     eraseOfficials?: boolean;
 }
 export declare const templateFile: (name: string) => Buffer;

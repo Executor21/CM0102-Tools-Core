@@ -200,6 +200,8 @@ function divisionBytes(d, n, any) {
         out.push({ at: f.meetAt.at, old: f.meetAt.old, new: f.meetAt.new.replace("NN", hex(meetings(f, n), 1)) });
     return out;
 }
+/** the FA Cup: where its code names the list behind the Conference clubs, and the byte there */
+const FA_LIST = [...[0x16fd7e, 0x16fe62, 0x16fe69, 0x16fe78, 0x16fe9c, 0x16fea3, 0x16ff55, 0x16ff5c, 0x16ff6b, 0x16ff8f, 0x17000a].map(at => [at, 0x94]), [0x16ff96, 0x98], [0x16ffee, 0xa0]];
 /** What the cups and the other code of a place need for these numbers of clubs. `n` = clubs of a division, `sum` = all that count together. Places with a fixed list of
  *  entrants take the rest from the lower divisions; the numbers were read out of the cups' code and played in the Game Test Harness. The German Cup is in comps.ts. */
 const FITS = {
@@ -226,8 +228,20 @@ const FITS = {
         }
     },
     // the FA Cup and the FA Trophy
-    England: (n, _, put) => { const c = n("English Conference"); put(0x16fae2, 22, c, 1); put(0x16fae7, 38, 60 - c, 1); put(0x16fe0d, 21, c - 1, 1); put(0x16feab, 37, 59 - c, 1); for (const at of [0x1713cb, 0x1713db])
-        put(at, 10, 32 - c, 1); put(0x171429, 60, 6 * (32 - c), 1); },
+    England: (n, _, put) => {
+        const c = n("English Conference");
+        put(0x16fae2, 22, c, 1);
+        put(0x16fae7, 38, 60 - c, 1);
+        put(0x16fe0d, 21, c - 1, 1);
+        put(0x16feab, 37, 59 - c, 1);
+        for (const at of [0x1713cb, 0x1713db])
+            put(at, 10, 32 - c, 1);
+        put(0x171429, 60, 6 * (32 - c), 1);
+        // the FA Cup keeps the Conference in 22 places of the stack (0x56fab0): with 23 or 24 clubs the list behind it, which then has as many clubs fewer, begins 8 bytes later, or a club is drawn twice
+        const up = c > 22 ? 8 : 0;
+        for (const [at, was] of FA_LIST)
+            put(at, was, was + up, 1);
+    },
     Sweden: (n, _, put) => put(0x48dafa, 30, 16 + n("Swedish Premier Division"), 1), // the cup of 244
     Denmark: (_, sum, put) => put(0x15131d, 288, 6 * (92 - sum), 4), // the cup of 92
     Turkey: (_, sum, put, code) => {
@@ -345,8 +359,8 @@ function freeSizeBytes(place, sizes) {
 function freeSizesIn(exe, loose = () => false) {
     const out = [], u16 = (o) => exe[o] | (exe[o + 1] << 8);
     const there = (l) => l.length > 0 && l.every(b => { for (let i = 0; i < b.new.length / 2; i++)
-        if (exe[b.at + i] !== parseInt(b.new.slice(2 * i, 2 * i + 2), 16) && !loose(b.at + i))
-            return false; return true; });
+        if (exe[b.at + i] !== parseInt(b.new.slice(2 * i, 2 * i + 2), 16) && !loose(b.at + i) && !FA_LIST.some(x => x[0] === b.at && x[1] === exe[b.at]))
+            return false; return true; }); // an exe made before 4.0 has the old bytes of the FA Cup
     for (const [place, f] of Object.entries(FREE_PLACES)) {
         const set = (SEASONS.sets[place] ?? []).find(x => there(x.bytes));
         if (set) {

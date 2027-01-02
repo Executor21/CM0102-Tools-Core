@@ -11,6 +11,10 @@ export interface BlankOptions {
   eraseHistory: boolean;     // empty club / nation competition history as well
   /** together with eraseStaff: keep every person that is a player (with their staff record, if any) and remove only the people who are just staff */
   keepPlayers?: boolean;
+  /** together with eraseStaff: the other way round, keep the people who are only staff and remove every player */
+  keepStaff?: boolean;
+  /** careers and awards of the people who stay (they always go when people go: they are tied to the old numbers) */
+  eraseCareers?: boolean;
   eraseOfficials?: boolean;  // replace the officials (referees...) by one placeholder (default: same as the Updater = true)
 }
 
@@ -45,6 +49,10 @@ export function writeIndex(head: Buffer, entries: Entry[]): Buffer {
 /** removes everybody who is not a player; the remaining people are renumbered, rosters and counters are recomputed */
 function keepPlayersOnly(dir: string): { kept: number; removed: number } {
   return compactPeople(dir, (db, sid) => db.po(sid) >= 0, false, false);
+}
+/** removes every player, those who are also staff among them */
+function keepStaffOnly(dir: string): { kept: number; removed: number } {
+  return compactPeople(dir, (db, sid) => db.po(sid) < 0, false, false);
 }
 
 /** keeps the people for whom keep() is true; the rest are removed and everybody is renumbered (staff.dat only; the history files must be reset by the caller) */
@@ -143,6 +151,9 @@ export function createBlank(srcDir: string, outDir: string, opt: BlankOptions): 
     if (fs.statSync(p).isFile() && !f.endsWith(".tmp") && f !== JOURNAL) fs.copyFileSync(p, path.join(out, f));
   }
   let keptInfo: { kept: number; removed: number } | null = null;
+  const whole = opt.eraseStaff && !opt.keepPlayers && !opt.keepStaff, kind = opt.keepPlayers ? "players" : "staff";
+  if (opt.eraseStaff && opt.keepPlayers && opt.keepStaff) throw new CMError("either the players or the staff can stay when people go, not both");
+  if (opt.eraseStaff && opt.keepStaff) { keptInfo = keepStaffOnly(out); opt = { ...opt, eraseStaff: false }; }
   if (opt.eraseStaff && opt.keepPlayers) { keptInfo = keepPlayersOnly(out); opt = { ...opt, eraseStaff: false }; }
   const rd = (f: string) => fs.readFileSync(path.join(out, f));
   const wr = (f: string, b: Buffer) => fs.writeFileSync(path.join(out, f), b);
@@ -194,8 +205,10 @@ export function createBlank(srcDir: string, outDir: string, opt: BlankOptions): 
   }
   if (keptInfo) {
     placeholder("staff_history.dat", 17); placeholder("staff_comp_history.dat", 18);   // career history of the removed people
-    summary.push(`kept ${keptInfo.kept} players (with their staff data, if they had any); removed ${keptInfo.removed} people who were only staff`);
+    summary.push(kind === "players" ? `kept ${keptInfo.kept} players (with their staff data, if they had any); removed ${keptInfo.removed} people who were only staff` : `kept ${keptInfo.kept} people of the staff; removed ${keptInfo.removed} players`);
   }
+  if (!whole && !keptInfo && opt.eraseCareers) { placeholder("staff_history.dat", 17); placeholder("staff_comp_history.dat", 18); summary.push("emptied the careers and the awards of the people"); }
+  if (!whole && opt.eraseOfficials && fs.existsSync(path.join(out, "officials.dat"))) { placeholder("officials.dat", entries.find(e => e.name === "officials.dat")?.tid ?? 0); summary.push("officials replaced by one placeholder"); }
   if (opt.eraseHistory && !CONFIG.blankKeepsLastSeason) {
     placeholder("club_comp_history.dat", 19); placeholder("nation_comp_history.dat", 20);
     summary.push("emptied competition history (one placeholder record each)");

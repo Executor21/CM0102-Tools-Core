@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { adaptPlan, adaptApply, words, similarity } from "../../src/db/adapt";
+import { adaptPlan, adaptApply, words, similarity, decidedLater } from "../../src/db/adapt";
 
 const SYN = path.join(path.resolve(__dirname, ".."), "testdata");
 const OLDG = process.env.CM_OLD_GAMES ?? "", OLD = path.join(OLDG, "00-01", "Data");   // the original games: CM_OLD_GAMES has 98-99, 99-00 and 00-01
@@ -66,18 +66,18 @@ test("3.4.0: leagues of nations the database does not play are switched off in a
   const a = fs.readFileSync(exe), b = fs.readFileSync(path.join(out, "cm0102.exe"));
   if (process.env.KEEP_EXE) fs.writeFileSync(process.env.KEEP_EXE, b);
   assert.equal(a.length, b.length);
-  // switches (0x74 -> 0xeb), the jump into the cave at file offset 0x41d767 and the cave itself at 0x5660e5 - 0x1000 + 0x1000 = 0x566 0e5 (file offset = va - 0x400000)
-  let sw = 0, other = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) { if (a[i] === 0x74 && b[i] === 0xeb) sw++; else if ((i >= 0x41d767 && i < 0x41d76d) || (i >= 0x5660e5 && i < 0x5660e5 + 0x200) || (i >= 0x1f0 && i < 0x200)) other++;  // (the .text virtual size in the section header grows over the cave)
+  // switches (0x74 -> 0xeb), the jump into the cave at file offset 0x41d767 and the cave itself at 0x566500 (file offset = va - 0x400000)
+  let sw = 0, other = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) { if (a[i] === 0x74 && b[i] === 0xeb) sw++; else if ((i >= 0x41d767 && i < 0x41d76d) || (i >= 0x566500 && i < 0x566500 + 0x200) || (i >= 0x1f0 && i < 0x200)) other++;  // (the .text virtual size in the section header grows over the cave)
            else assert.fail("unexpected change at " + i.toString(16)); }
   assert.equal(sw, 43);
   assert.ok(other > 20);
   assert.equal(b[0x41d767], 0xe9);
-  const rel = b.readInt32LE(0x41d768); assert.equal(0x81d76c + rel, 0x9660e5);
+  const rel = b.readInt32LE(0x41d768); assert.equal(0x81d76c + rel, 0x966500);
   assert.equal(b[0x41d76c], 0x90); assert.equal(b[0x41d76d], a[0x41d76d]);   // the 6th byte is a nop, the next instruction is untouched
   assert.ok(r.exe && r.exe.off >= 44);
   assert.ok(r.report.some(x => /leagues hidden on the league selection screen/.test(x)));
   // the hidden ids are the ids of the new database itself (Greece is 70 in CM 99/00, 76 in the CM0102 database): a "cmp byte [ebp],id" for each in the cave
-  const cave = b.subarray(0x5660e5, 0x5660e5 + 0x200), nb = fs.readFileSync(path.join(out, "Data", "nation.dat")), names = new Map<number, string>(), hidden: string[] = [];
+  const cave = b.subarray(0x566500, 0x566500 + 0x200), nb = fs.readFileSync(path.join(out, "Data", "nation.dat")), names = new Map<number, string>(), hidden: string[] = [];
   for (let i = 0; i < nb.length; i += 290) names.set(nb.readInt32LE(i), nb.toString("latin1", i + 4, nb.indexOf(0, i + 4)));
   for (let i = 0; i + 4 < cave.length; i++) if (cave[i] === 0x80 && cave[i + 1] === 0x7d && cave[i + 2] === 0) hidden.push(names.get(cave[i + 3]) ?? "?");
   assert.deepEqual(hidden.sort(), [...off].sort());
@@ -88,4 +88,9 @@ test("5.1: the names the database's own exe looks for are read; the clean exe an
   const clean = GAME ? path.join(GAME, "..", "cm0102.exe") : "";
   if (!clean || !fs.existsSync(clean)) return;
   const c = readExeNames(clean); assert.equal(c.readable, true); assert.equal(c.count, 0);
+});
+
+test("4.0: what is decided after July has no winner of the start year yet", () => {
+  for (const [c, n, late] of [["American Major League", "United States", true], ["Swedish First Division", "Sweden", true], ["European Super Cup", "", true], ["Dutch Super Cup", "Holland", true], ["Intercontinental Cup", "", true],
+    ["European Champions Cup", "", false], ["English FA Cup", "England", false], ["Japanese Xerox Super Cup", "Japan", false], ["Brazilian Cup", "Brazil", false], ["Brazilian National Third Division", "Brazil", true]] as [string, string, boolean][]) assert.equal(decidedLater(c, n), late, c);
 });
