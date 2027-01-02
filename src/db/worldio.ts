@@ -49,7 +49,7 @@ const real = (v: string, what: string, lo: number, hi: number): number => { cons
 const yes = (v: string, what: string): number => { const k = v.toLowerCase(); if (["1", "yes", "true", "ναι"].includes(k)) return 255; if (["0", "no", "false", "όχι", "οχι"].includes(k)) return 0; throw new CMError(`${what} must be yes or no (is "${v}")`); };
 const dbl = (b: Buffer, o: number) => Math.round(b.readDoubleLE(o) * 1e6) / 1e6;
 
-class World {
+export class World {
   readonly db: Database; readonly files = new Map<string, Buffer>(); readonly cols: Col[]; readonly size: number;
   /** the values that a row of the database has now, for "is it different" and the checks */
   constructor(readonly dir: string, readonly kind: WorldKind) {

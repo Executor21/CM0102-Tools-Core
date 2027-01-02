@@ -26,8 +26,10 @@ const size = (most: number) => `530fbe99ff00000083c3028b81f200000099f7fb0fbe5c24
 const EURO_SIZE = { at: 0x17d9d0, old: "0fbe81f600000081ec00020000480f84970000004874708d4424008d8c240001000050516a006a006874469c00" }, CUP_SIZE = { at: 0x518dd0, old: "0fbe81f600000081ec0002000083f8037759ff2485ac8e91008a8424040200003c02741f3c04741b3c06eb0d8a" };
 
 /** the numbers of the exe for the nations of this database; null = those of the game are right */
-export function qualifiersPatch(db: Database): QualifiersPatch | null {
-  const europe = on(db, EUROPE), asia = on(db, ASIA), b: { at: number; old: string; new: string }[] = [], zones: Record<string, number> = {};
+export function qualifiersPatch(db: Database): QualifiersPatch | null { return qualifiersFor(on(db, EUROPE), on(db, ASIA)); }
+/** the same for so many nations of Europe and Asia */
+export function qualifiersFor(europe: number, asia: number): QualifiersPatch | null {
+  const b: { at: number; old: string; new: string }[] = [], zones: Record<string, number> = {};
   if (europe < 51) {
     if (!(europe === 50 || (europe >= 30 && europe <= 40))) throw new CMError(`the qualifiers cannot be played with ${europe} nations in Europe (51, 50, or 30 to 40)`);
     const few = europe <= 40; zones.Europe = europe;
@@ -49,4 +51,10 @@ export function qualifiersPatch(db: Database): QualifiersPatch | null {
   }
   if (!b.length) return null;
   return { id: QUALIFIERS, note: `World Cup and European Championship qualifiers for ${[europe < 51 ? `${europe} nations of Europe` : "", asia < 44 ? `${asia} of Asia` : ""].filter(Boolean).join(" and ")}`, bytes: b.sort((x, y) => x.at - y.at), zones };
+}
+
+/** which numbers of these an exe has: nations of Europe and of Asia, with the bytes; null = those of the original game, or others */
+export function qualifiersIn(exe: Uint8Array): { europe: number; asia: number; runs: [number, number[]][] } | null {
+  const europe = exe[0x17f614], asia = exe[0x513f77]; let p: QualifiersPatch | null = null; try { p = qualifiersFor(europe, asia); } catch { return null; }
+  const runs = p?.bytes.map(x => [x.at, [...Buffer.from(x.new, "hex")]] as [number, number[]]); return runs?.every(([at, l]) => l.every((v, i) => exe[at + i] === v)) ? { europe, asia, runs } : null;
 }
